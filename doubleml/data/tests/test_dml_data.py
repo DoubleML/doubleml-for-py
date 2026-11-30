@@ -359,6 +359,82 @@ def test_s_col_setter():
     assert dml_data.s is None
 
 
+@pytest.fixture
+def ssm_rollback_data():
+    np.random.seed(3141)
+    df = make_ssm_data(n_obs=100, return_type=pd.DataFrame)
+    df["s_nan"] = 1.0
+    df.loc[0, "s_nan"] = np.nan
+    x_cols = [f"X{i + 1}" for i in np.arange(4)]
+    return DoubleMLSSMData(df, "y", "d", x_cols=x_cols, z_cols="X5", cluster_cols="X6", s_col="s")
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("s_col", "msg"),
+    [
+        ("y", r"outcome variable \(``y_col``\) and selection variable \(``s_col``\)"),
+        ("d", r"treatment variable \(``d_cols``\) and selection variable \(``s_col``\)"),
+        ("X1", r"covariate \(``x_cols``\) and selection variable \(``s_col``\)"),
+        ("X5", r"instrumental variable \(``z_cols``\) and selection variable \(``s_col``\)"),
+        ("X6", r"cluster variable\(s\) \(``cluster_cols``\) and selection variable \(``s_col``\)"),
+        ("s_nan", r"Input contains NaN"),
+    ],
+)
+def test_s_col_reassignment_rollback(ssm_rollback_data, s_col, msg):
+    """A rejected s_col reassignment raises and keeps the previous selection variable."""
+    dml_data = ssm_rollback_data
+    expected_s = dml_data.s.copy()
+    with pytest.raises(ValueError, match=msg):
+        dml_data.s_col = s_col
+    assert dml_data.s_col == "s"
+    np.testing.assert_array_equal(dml_data.s, expected_s)
+    # later setters re-run the disjoint check and must not be affected by the rejected value
+    dml_data.x_cols = ["X4", "X3", "X2", "X1"]
+    assert dml_data.x_cols == ["X4", "X3", "X2", "X1"]
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("init_kwargs", "attr", "value"),
+    [
+        ({}, "y_col", "col_nan"),
+        ({}, "d_cols", "col_nan"),
+        ({}, "x_cols", ["x1", "col_nan"]),
+        ({}, "z_cols", "col_nan"),
+        ({"x_cols": ["x1", "col_nan"], "force_all_x_finite": False}, "force_all_x_finite", True),
+        (
+            {"d_cols": ["d1", "col_nan"], "force_all_x_finite": False, "force_all_d_finite": False},
+            "force_all_d_finite",
+            True,
+        ),
+        (
+            {"d_cols": ["d1", "col_nan"], "use_other_treat_as_covariate": False, "force_all_d_finite": False},
+            "use_other_treat_as_covariate",
+            True,
+        ),
+    ],
+    ids=["y_col", "d_cols", "x_cols", "z_cols", "force_all_x_finite", "force_all_d_finite", "use_other_treat_as_covariate"],
+)
+def test_base_setter_reassignment_rollback(init_kwargs, attr, value):
+    """A reassignment rejected while updating the data arrays raises and keeps the previous value and arrays."""
+    np.random.seed(3141)
+    df = pd.DataFrame(np.random.normal(size=(50, 6)), columns=["y", "d1", "d2", "x1", "x2", "z"])
+    df["col_nan"] = 1.0
+    df.loc[0, "col_nan"] = np.nan
+    kwargs = {"y_col": "y", "d_cols": ["d1", "d2"], "x_cols": ["x1", "x2"], "z_cols": "z"} | init_kwargs
+    dml_data = DoubleMLData(df, **kwargs)
+    expected_value = getattr(dml_data, attr)
+    expected_arrays = {name: getattr(dml_data, name).copy() for name in ["y", "d", "x", "z"]}
+    with pytest.raises(ValueError, match=r"Input contains NaN"):
+        setattr(dml_data, attr, value)
+    assert getattr(dml_data, attr) == expected_value
+    for name, expected in expected_arrays.items():
+        np.testing.assert_array_equal(getattr(dml_data, name), expected)
+    # later setters re-run the checks and must not be affected by the rejected value
+    dml_data.x_cols = dml_data.x_cols[::-1]
+
+
 @pytest.mark.ci
 def test_rdd_data_score_col():
     """An invalid score_col raises at construction; a valid one is used as score and not as a covariate."""
@@ -671,8 +747,9 @@ def test_dml_data_w_missings(generate_data_irm_w_missings):
     msg = r"Input contains NaN."
     with pytest.raises(ValueError, match=msg):
         dml_data.force_all_x_finite = True
+    # the rejected value is not kept
+    assert dml_data.force_all_x_finite is False
 
-    assert dml_data.force_all_x_finite is True
     dml_data.force_all_x_finite = False
     assert dml_data.force_all_x_finite is False
     dml_data.force_all_x_finite = "allow-nan"

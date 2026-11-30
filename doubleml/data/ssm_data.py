@@ -246,12 +246,17 @@ class DoubleMLSSMData(DoubleMLData):
                 )
             if value not in self.all_variables:
                 raise ValueError(f"Invalid selection variable s_col. {value} is no data column.")
+        if not reset_value:
             self._s_col = value
         else:
-            self._s_col = None
-        if reset_value:
-            self._check_disjoint_sets()
-            self._set_y_z_s()
+            previous_value = self._s_col
+            self._s_col = value
+            try:
+                self._check_disjoint_sets()
+                self._set_y_z_s()
+            except ValueError:
+                self._s_col = previous_value
+                raise
 
     def _get_optional_col_sets(self):
         """Get optional column sets including selection column."""
