@@ -481,27 +481,24 @@ class DoubleMLData(DoubleMLBaseData):
             if not set(value).issubset(set(self.all_variables)):
                 raise ValueError("Invalid covariates x_cols. At least one covariate is no data column.")
             assert set(value).issubset(set(self.all_variables))
-
-            if not reset_value:
-                self._x_cols = value
-            else:
-                previous_value = self._x_cols
-                self._x_cols = value
-                try:
-                    self._check_disjoint_sets()
-                except ValueError:
-                    self._x_cols = previous_value
-                    raise
-
         else:
             excluded_cols = {self.y_col} | set(self.d_cols)
             optional_col_sets = self._get_optional_col_sets()
             for optional_col_set in optional_col_sets:
                 excluded_cols |= optional_col_set
-            self._x_cols = [col for col in self.data.columns if col not in excluded_cols]
+            value = [col for col in self.data.columns if col not in excluded_cols]
 
-        if reset_value:
-            self.set_x_d(self.d_cols[0])
+        if not reset_value:
+            self._x_cols = value
+        else:
+            previous_value = self._x_cols
+            self._x_cols = value
+            try:
+                self._check_disjoint_sets()
+                self.set_x_d(self.d_cols[0])
+            except ValueError:
+                self._x_cols = previous_value
+                raise
 
     @property
     def d_cols(self):
@@ -534,12 +531,10 @@ class DoubleMLData(DoubleMLBaseData):
             self._d_cols = value
             try:
                 self._check_disjoint_sets()
+                self.set_x_d(self.d_cols[0])
             except ValueError:
                 self._d_cols = previous_value
                 raise
-
-        if reset_value:
-            self.set_x_d(self.d_cols[0])
 
     @property
     def y_col(self):
@@ -567,12 +562,10 @@ class DoubleMLData(DoubleMLBaseData):
             self._y_col = value
             try:
                 self._check_disjoint_sets()
+                self._set_y_z()
             except ValueError:
                 self._y_col = previous_value
                 raise
-
-        if reset_value:
-            self._set_y_z()
 
     @property
     def z_cols(self):
@@ -601,22 +594,17 @@ class DoubleMLData(DoubleMLBaseData):
                     "Invalid instrumental variable(s) z_cols. At least one instrumental variable is no data column."
                 )
 
-            if not reset_value:
-                self._z_cols = value
-            else:
-                previous_value = self._z_cols
-                self._z_cols = value
-                try:
-                    self._check_disjoint_sets()
-                except ValueError:
-                    self._z_cols = previous_value
-                    raise
-
+        if not reset_value:
+            self._z_cols = value
         else:
-            self._z_cols = None
-
-        if reset_value:
-            self._set_y_z()
+            previous_value = self._z_cols
+            self._z_cols = value
+            try:
+                self._check_disjoint_sets()
+                self._set_y_z()
+            except ValueError:
+                self._z_cols = previous_value
+                raise
 
     @property
     def n_cluster_vars(self):
@@ -650,10 +638,17 @@ class DoubleMLData(DoubleMLBaseData):
         reset_value = hasattr(self, "_use_other_treat_as_covariate")
         if not isinstance(value, bool):
             raise TypeError(f"use_other_treat_as_covariate must be True or False. Got {str(value)}.")
-        self._use_other_treat_as_covariate = value
-        if reset_value:
-            # by default, we initialize to the first treatment variable
-            self.set_x_d(self.d_cols[0])
+        if not reset_value:
+            self._use_other_treat_as_covariate = value
+        else:
+            previous_value = self._use_other_treat_as_covariate
+            self._use_other_treat_as_covariate = value
+            try:
+                # by default, we initialize to the first treatment variable
+                self.set_x_d(self.d_cols[0])
+            except ValueError:
+                self._use_other_treat_as_covariate = previous_value
+                raise
 
     @property
     def force_all_x_finite(self):
@@ -672,10 +667,17 @@ class DoubleMLData(DoubleMLBaseData):
                 )
         elif not isinstance(value, bool):
             raise TypeError("Invalid force_all_x_finite. " + "force_all_x_finite must be True, False or 'allow-nan'.")
-        self._force_all_x_finite = value
-        if reset_value:
-            # by default, we initialize to the first treatment variable
-            self.set_x_d(self.d_cols[0])
+        if not reset_value:
+            self._force_all_x_finite = value
+        else:
+            previous_value = self._force_all_x_finite
+            self._force_all_x_finite = value
+            try:
+                # by default, we initialize to the first treatment variable
+                self.set_x_d(self.d_cols[0])
+            except ValueError:
+                self._force_all_x_finite = previous_value
+                raise
 
     @property
     def force_all_d_finite(self):
@@ -696,10 +698,17 @@ class DoubleMLData(DoubleMLBaseData):
                 )
         elif not isinstance(value, bool):
             raise TypeError("Invalid force_all_d_finite. " + "force_all_d_finite must be True, False or 'allow-nan'.")
-        self._force_all_d_finite = value
-        if reset_value:
-            # by default, we initialize to the first treatment variable
-            self.set_x_d(self.d_cols[0])
+        if not reset_value:
+            self._force_all_d_finite = value
+        else:
+            previous_value = self._force_all_d_finite
+            self._force_all_d_finite = value
+            try:
+                # by default, we initialize to the first treatment variable
+                self.set_x_d(self.d_cols[0])
+            except ValueError:
+                self._force_all_d_finite = previous_value
+                raise
 
     def _set_y_z(self):
         def _set_attr(col):
