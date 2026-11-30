@@ -99,6 +99,59 @@ def test_overlapping_variables_exception(sample_data):
         DoubleMLPanelData(data=sample_data, y_col="y", d_cols="treatment", t_col="time", id_col="time")  # Using time as id
 
 
+@pytest.fixture
+def panel_data(sample_data):
+    data = sample_data.copy()
+    data["time_str"] = data["time"].astype(str)
+    data["id_nan"] = np.arange(len(data), dtype=float)
+    data.loc[0, "id_nan"] = np.nan
+    return DoubleMLPanelData(data, y_col="y", d_cols="treatment", t_col="time", id_col="id", x_cols=["x1", "x2"], z_cols="z")
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("t_col", "msg"),
+    [
+        ("y", r"outcome variable \(``y_col``\) and time variable \(``t_col``\)"),
+        ("treatment", r"treatment variable \(``d_cols``\) and time variable \(``t_col``\)"),
+        ("x1", r"covariate \(``x_cols``\) and time variable \(``t_col``\)"),
+        ("z", r"instrumental variable \(``z_cols``\) and time variable \(``t_col``\)"),
+        ("id", r"time variable \(``t_col``\) and identifier variable \(``id_col``\)"),
+        ("time_str", r"Invalid data type for time variable"),
+    ],
+)
+def test_t_col_reassignment_rollback(panel_data, t_col, msg):
+    """A rejected t_col reassignment raises and keeps the previous time variable."""
+    expected_t, expected_t_values = panel_data.t.copy(), panel_data.t_values.copy()
+    with pytest.raises(ValueError, match=msg):
+        panel_data.t_col = t_col
+    assert panel_data.t_col == "time"
+    np.testing.assert_array_equal(panel_data.t, expected_t)
+    np.testing.assert_array_equal(panel_data.t_values, expected_t_values)
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("id_col", "msg"),
+    [
+        ("y", r"outcome variable \(``y_col``\) and identifier variable \(``id_col``\)"),
+        ("treatment", r"treatment variable \(``d_cols``\) and identifier variable \(``id_col``\)"),
+        ("x1", r"covariate \(``x_cols``\) and identifier variable \(``id_col``\)"),
+        ("z", r"instrumental variable \(``z_cols``\) and identifier variable \(``id_col``\)"),
+        ("time", r"time variable \(``t_col``\) and identifier variable \(``id_col``\)"),
+        ("id_nan", r"Input contains NaN"),
+    ],
+)
+def test_id_col_reassignment_rollback(panel_data, id_col, msg):
+    """A rejected id_col reassignment raises and keeps the previous id variable."""
+    expected_id_var, expected_id_unique = panel_data.id_var.copy(), panel_data.id_var_unique.copy()
+    with pytest.raises(ValueError, match=msg):
+        panel_data.id_col = id_col
+    assert panel_data.id_col == "id"
+    np.testing.assert_array_equal(panel_data.id_var, expected_id_var)
+    np.testing.assert_array_equal(panel_data.id_var_unique, expected_id_unique)
+
+
 @pytest.mark.ci
 def test_from_arrays_not_implemented():
     # Test that from_arrays raises NotImplementedError
