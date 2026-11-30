@@ -339,31 +339,12 @@ def test_s_col_setter():
     np.random.seed(3141)
     df = make_ssm_data(n_obs=100, return_type=pd.DataFrame)
     df["s_new"] = np.ones(shape=(100,))
-    df["s_nan"] = np.ones(shape=(100,))
-    df.loc[0, "s_nan"] = np.nan
     dml_data = DoubleMLSSMData(df, "y", "d", x_cols=[f"X{i + 1}" for i in np.arange(4)], s_col="s")
 
     # check that after changing s_col, the s array gets updated
     s_comp = dml_data.data["s_new"].values
     dml_data.s_col = "s_new"
     assert np.array_equal(dml_data.s, s_comp)
-
-    previous_s_col = dml_data.s_col
-
-    with pytest.raises(ValueError, match="Input contains NaN"):
-        dml_data.s_col = "s_nan"
-    assert dml_data.s_col == previous_s_col
-    assert np.array_equal(dml_data.s, dml_data.data[dml_data.s_col].values)
-
-    msg = r"At least one variable/column is set as outcome variable \(``y_col``\) and selection variable \(``s_col``\)\."
-    with pytest.raises(ValueError, match=msg):
-        dml_data.s_col = "y"
-    assert dml_data.s_col == previous_s_col
-    assert np.array_equal(dml_data.s, dml_data.data[dml_data.s_col].values)
-
-    new_x_cols = dml_data.x_cols[::-1]
-    dml_data.x_cols = new_x_cols
-    assert dml_data.x_cols == new_x_cols
 
     msg = r"Invalid selection variable s_col. a13 is no data column."
     with pytest.raises(ValueError, match=msg):
@@ -376,6 +357,41 @@ def test_s_col_setter():
     # check None
     dml_data.s_col = None
     assert dml_data.s is None
+
+
+@pytest.fixture
+def ssm_rollback_data():
+    np.random.seed(3141)
+    df = make_ssm_data(n_obs=100, return_type=pd.DataFrame)
+    df["s_nan"] = 1.0
+    df.loc[0, "s_nan"] = np.nan
+    x_cols = [f"X{i + 1}" for i in np.arange(4)]
+    return DoubleMLSSMData(df, "y", "d", x_cols=x_cols, z_cols="X5", cluster_cols="X6", s_col="s")
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("s_col", "msg"),
+    [
+        ("y", r"outcome variable \(``y_col``\) and selection variable \(``s_col``\)"),
+        ("d", r"treatment variable \(``d_cols``\) and selection variable \(``s_col``\)"),
+        ("X1", r"covariate \(``x_cols``\) and selection variable \(``s_col``\)"),
+        ("X5", r"instrumental variable \(``z_cols``\) and selection variable \(``s_col``\)"),
+        ("X6", r"cluster variable\(s\) \(``cluster_cols``\) and selection variable \(``s_col``\)"),
+        ("s_nan", r"Input contains NaN"),
+    ],
+)
+def test_s_col_reassignment_rollback(ssm_rollback_data, s_col, msg):
+    """A rejected s_col reassignment raises and keeps the previous selection variable."""
+    dml_data = ssm_rollback_data
+    expected_s = dml_data.s.copy()
+    with pytest.raises(ValueError, match=msg):
+        dml_data.s_col = s_col
+    assert dml_data.s_col == "s"
+    np.testing.assert_array_equal(dml_data.s, expected_s)
+    # later setters re-run the disjoint check and must not be affected by the rejected value
+    dml_data.x_cols = ["X4", "X3", "X2", "X1"]
+    assert dml_data.x_cols == ["X4", "X3", "X2", "X1"]
 
 
 @pytest.mark.ci

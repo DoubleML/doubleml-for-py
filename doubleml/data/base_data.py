@@ -406,20 +406,16 @@ class DoubleMLData(DoubleMLBaseData):
 
         if not reset_value:
             self._cluster_cols = value
-            self._is_cluster_data = self._cluster_cols is not None
         else:
             previous_value = self._cluster_cols
-            previous_is_cluster_data = self._is_cluster_data
             self._cluster_cols = value
-            self._is_cluster_data = self._cluster_cols is not None
             try:
                 self._check_disjoint_sets()
-                if self.cluster_cols is not None:
-                    self._set_cluster_vars()
-            except (TypeError, ValueError):
+                self._set_cluster_vars()
+            except ValueError:
                 self._cluster_cols = previous_value
-                self._is_cluster_data = previous_is_cluster_data
                 raise
+        self._is_cluster_data = self._cluster_cols is not None
 
     @property
     def n_treat(self):
