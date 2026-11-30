@@ -169,6 +169,17 @@ class DoubleMLFramework:
     dml_core : DoubleMLCore
         A DoubleMLCore object providing the estimated parameters and scores.
 
+    treatment_names : list of str or None
+        Names of the estimated parameters, used as row labels in ``summary`` and ``confint()``.
+        Must have length ``n_thetas``. If ``None``, rows are labelled ``0, 1, ...``.
+        Default is ``None``.
+
+    Notes
+    -----
+    Multiplying by a scalar or negating (``c * fw``, ``fw * c``, ``-fw``) keeps ``treatment_names``.
+    Adding or subtracting two frameworks returns a framework without ``treatment_names``, because the result is a new
+    quantity (e.g. a contrast) rather than an estimate for the original treatments.
+    :func:`concat` joins the names when every framework has ``treatment_names`` and the joined names are unique.
     """
 
     def __init__(
@@ -475,13 +486,9 @@ class DoubleMLFramework:
                 }
                 doubleml_dict["sensitivity_elements"] = sensitivity_elements
 
-            treatment_names = (
-                list(self.treatment_names)
-                if self.treatment_names is not None and self.treatment_names == other.treatment_names
-                else None
-            )
+            # treatment_names are not carried over: the sum is a new quantity, not an estimate for the original treatments
             dml_core = DoubleMLCore(**doubleml_dict)
-            new_obj = DoubleMLFramework(dml_core, treatment_names=treatment_names)
+            new_obj = DoubleMLFramework(dml_core)
         else:
             raise TypeError(f"Unsupported operand type: {type(other)}")
 
@@ -529,13 +536,10 @@ class DoubleMLFramework:
                 }
                 doubleml_dict["sensitivity_elements"] = sensitivity_elements
 
-            treatment_names = (
-                list(self.treatment_names)
-                if self.treatment_names is not None and self.treatment_names == other.treatment_names
-                else None
-            )
+            # treatment_names are not carried over: the difference is a new quantity (e.g. a contrast),
+            # not an estimate for the original treatments
             dml_core = DoubleMLCore(**doubleml_dict)
-            new_obj = DoubleMLFramework(dml_core=dml_core, treatment_names=treatment_names)
+            new_obj = DoubleMLFramework(dml_core=dml_core)
         else:
             raise TypeError(f"Unsupported operand type: {type(other)}")
 
@@ -1136,6 +1140,24 @@ class DoubleMLFramework:
 def concat(objs):
     """
     Concatenate DoubleMLFramework objects.
+
+    Parameters
+    ----------
+    objs : list of :class:`DoubleMLFramework`
+        Frameworks with the same number of observations and repetitions.
+
+    Returns
+    -------
+    :class:`DoubleMLFramework`
+        Framework with the parameters of ``objs`` stacked in order. Its ``treatment_names`` are the joined
+        ``treatment_names`` of ``objs`` if every framework has them and the joined names are unique, otherwise ``None``.
+
+    Raises
+    ------
+    TypeError
+        If ``objs`` is empty or contains an object that is not a :class:`DoubleMLFramework`.
+    NotImplementedError
+        If any framework uses clustered data.
     """
     if len(objs) == 0:
         raise TypeError("Need at least one object to concatenate.")
