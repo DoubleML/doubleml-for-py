@@ -226,12 +226,6 @@ class DoubleMLPanelData(DoubleMLData):
             self._id_col = value
             try:
                 self._check_disjoint_sets()
-            except ValueError:
-                self._id_col = previous_value
-                raise
-
-        if reset_value:
-            try:
                 self._set_id_var()
             except ValueError:
                 self._id_col = previous_value
@@ -308,22 +302,15 @@ class DoubleMLPanelData(DoubleMLData):
             raise ValueError(f"Invalid time variable t_col. {value} is no data column.")
         if not reset_value:
             self._t_col = value
+            self._set_time_var()
         else:
             previous_value = self._t_col
             self._t_col = value
             try:
                 self._check_disjoint_sets()
-            except ValueError:
-                self._t_col = previous_value
-                raise
-
-        # Update time variable array if data is already loaded
-        if hasattr(self, "_data"):
-            try:
                 self._set_time_var()
             except ValueError:
-                if reset_value:
-                    self._t_col = previous_value
+                self._t_col = previous_value
                 raise
         if hasattr(self, "_t_values"):
             self._t_values = np.sort(np.unique(self.t))  # update unique values of t
