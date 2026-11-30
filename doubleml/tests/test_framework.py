@@ -1,3 +1,5 @@
+import operator
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -336,3 +338,59 @@ def test_dml_framework_from_doubleml_neg(dml_framework_from_doubleml_fixture):
         assert np.allclose(params_neg[key]["upper"], -params[key]["lower"])
     assert np.allclose(params_neg["rv"], params["rv"], atol=1e-6)
     assert np.allclose(params_neg["rva"], params["rva"], atol=1e-6)
+
+
+def _make_named_framework(treatment_names, seed):
+    """Framework from random scores with one theta per treatment name (two if unnamed)."""
+    n_thetas = 2 if treatment_names is None else len(treatment_names)
+    psi_b = np.random.default_rng(seed).normal(size=(20, n_thetas, 1))
+    dml_core = DoubleMLCore(**generate_dml_dict(np.ones_like(psi_b), psi_b))
+    return DoubleMLFramework(dml_core=dml_core, treatment_names=treatment_names)
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize("treatment_names", [["dose_a", "dose_b"], None], ids=["named", "unnamed"])
+@pytest.mark.parametrize(
+    "op",
+    [lambda fw: 2 * fw, lambda fw: fw * 2, lambda fw: -fw, lambda fw: fw * -2.5],
+    ids=["rmul", "mul", "neg", "negative_mul"],
+)
+def test_dml_framework_scalar_ops_keep_treatment_names(op, treatment_names):
+    """Scalar multiplication and negation keep treatment_names (as a copy) and the summary row labels."""
+    dml_framework_obj = _make_named_framework(treatment_names, seed=42)
+    result = op(dml_framework_obj)
+
+    assert result.treatment_names == treatment_names
+    assert result.summary.index.tolist() == (treatment_names or [0, 1])
+    assert treatment_names is None or result.treatment_names is not dml_framework_obj.treatment_names
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize("op", [operator.add, operator.sub], ids=["add", "sub"])
+def test_dml_framework_add_sub_drops_treatment_names(op):
+    """Adding or subtracting frameworks drops treatment_names, even when both sides have the same names."""
+    treatment_names = ["dose_a", "dose_b"]
+    result = op(_make_named_framework(treatment_names, seed=43), _make_named_framework(treatment_names, seed=44))
+
+    assert result.treatment_names is None
+    assert result.summary.index.tolist() == [0, 1]
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    "names_list, expected",
+    [
+        ([["dose_a", "dose_b"], ["other_a", "other_b"]], ["dose_a", "dose_b", "other_a", "other_b"]),
+        ([["d"], ["d"]], None),
+        ([["a", "b"], ["b", "c"]], None),
+        ([["dose_a", "dose_b"], None], None),
+        ([None, ["dose_a", "dose_b"]], None),
+    ],
+    ids=["unique", "duplicate", "partial_overlap", "unnamed_last", "unnamed_first"],
+)
+def test_concat_treatment_names(names_list, expected):
+    """concat joins treatment_names only when every framework is named and the joined names are unique."""
+    result = concat([_make_named_framework(names, seed=47 + i) for i, names in enumerate(names_list)])
+
+    assert result.treatment_names == expected
+    assert result.summary.index.tolist() == (expected or list(range(result.n_thetas)))
