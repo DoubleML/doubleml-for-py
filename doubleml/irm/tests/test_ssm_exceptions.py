@@ -58,9 +58,17 @@ def test_ssm_exception_scores():
     msg = "Invalid score MAR. Valid score missing-at-random or nonignorable."
     with pytest.raises(ValueError, match=msg):
         _ = DoubleMLSSM(dml_data_mar, ml_g, ml_pi, ml_m, score="MAR")
-    msg = "score should be either a string or a callable. 0 was passed."
+    msg = "score should be a string. 0 was passed."
     with pytest.raises(TypeError, match=msg):
         _ = DoubleMLSSM(dml_data_mar, ml_g, ml_pi, ml_m, score=0)
+
+    # callable scores are not supported
+    def ssm_score(y, d, s, g_hat_d0, g_hat_d1, m_hat, pi_hat, smpls):
+        pass
+
+    msg = r"score should be a string\. <function .*ssm_score at 0x[0-9a-f]+> was passed\."
+    with pytest.raises(TypeError, match=msg):
+        _ = DoubleMLSSM(dml_data_mar, ml_g, ml_pi, ml_m, score=ssm_score)
 
 
 @pytest.mark.ci
