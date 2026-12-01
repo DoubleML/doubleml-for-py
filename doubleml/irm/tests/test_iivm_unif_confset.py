@@ -91,6 +91,8 @@ def test_exceptions_robust_confset():
     msg = r"The confidence level must be in \(0,1\). 1.5 was passed."
     with pytest.raises(ValueError, match=msg):
         dml_iivm_obj.robust_confset(level=1.5)
+    with pytest.raises(ValueError, match=r"The confidence level must be in \(0,1\)\. nan was passed\."):
+        dml_iivm_obj.robust_confset(level=float("nan"))
 
     # Check if str representation of the object is working
     str_repr = str(dml_iivm_obj)

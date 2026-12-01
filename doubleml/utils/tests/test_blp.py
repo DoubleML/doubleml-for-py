@@ -203,6 +203,15 @@ def test_doubleml_exception_blp():
 
 
 @pytest.mark.ci
+def test_blp_confint_rejects_nan_level() -> None:
+    """Reject a NaN confidence level for a fitted best linear predictor."""
+    basis = pd.DataFrame({"intercept": [1.0, 1.0, 1.0], "x": [0.0, 1.0, 2.0]})
+    blp = dml.DoubleMLBLP(orth_signal=np.array([1.0, 2.0, 4.0]), basis=basis).fit()
+    with pytest.raises(ValueError, match=r"The confidence level must be in \(0,1\)\. nan was passed\."):
+        blp.confint(level=float("nan"))
+
+
+@pytest.mark.ci
 def test_blp_per_rep_basis_fits():
     """A list-of-DataFrames basis fits and exposes per-rep coefficient shapes."""
     n, d, n_rep = 50, 3, 3
