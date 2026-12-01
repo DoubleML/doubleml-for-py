@@ -11,7 +11,13 @@ from doubleml.data.ssm_data import DoubleMLSSMData
 from doubleml.double_ml import DoubleML
 from doubleml.double_ml_score_mixins import LinearScoreMixin
 from doubleml.utils._checks import _check_finite_predictions, _check_score
-from doubleml.utils._estimation import _dml_cv_predict, _dml_tune, _get_cond_smpls_2d, _predict_zero_one_propensity
+from doubleml.utils._estimation import (
+    _cond_targets,
+    _dml_cv_predict,
+    _dml_tune,
+    _get_cond_smpls_2d,
+    _predict_zero_one_propensity,
+)
 from doubleml.utils._tune_optuna import _dml_tune_optuna
 from doubleml.utils.propensity_score_processing import PSProcessorConfig, init_ps_processor
 
@@ -287,7 +293,6 @@ class DoubleMLSSM(LinearScoreMixin, DoubleML):
                 method=self._predict_method["ml_g"],
                 return_models=return_models,
             )
-            g_hat_d1["targets"] = g_hat_d1["targets"].astype(float)
             _check_finite_predictions(g_hat_d1["preds"], self._learner["ml_g"], "ml_g_d1", smpls)
 
             g_hat_d0 = _dml_cv_predict(
@@ -300,7 +305,6 @@ class DoubleMLSSM(LinearScoreMixin, DoubleML):
                 method=self._predict_method["ml_g"],
                 return_models=return_models,
             )
-            g_hat_d0["targets"] = g_hat_d0["targets"].astype(float)
             _check_finite_predictions(g_hat_d0["preds"], self._learner["ml_g"], "ml_g_d0", smpls)
 
         else:
@@ -407,6 +411,11 @@ class DoubleMLSSM(LinearScoreMixin, DoubleML):
         # treatment indicator
         dtreat = d == 1
         dcontrol = d == 0
+
+        # ml_g_d0 / ml_g_d1 estimate E[Y|D=d,S=1,X] and are fitted on the selected observations of each treatment arm,
+        # so restrict their targets to these observations (y is only observed for s=1)
+        g_hat_d0["targets"] = _cond_targets(g_hat_d0["targets"], cond_sample=dcontrol & (s == 1))
+        g_hat_d1["targets"] = _cond_targets(g_hat_d1["targets"], cond_sample=dtreat & (s == 1))
 
         psi_a, psi_b = self._score_elements(
             dtreat, dcontrol, g_hat_d1["preds"], g_hat_d0["preds"], pi_hat["preds"], m_hat["preds"], s, y
