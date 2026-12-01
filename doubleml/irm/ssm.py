@@ -45,7 +45,7 @@ class DoubleMLSSM(LinearScoreMixin, DoubleML):
         Number of repetitions for the sample splitting.
         Default is ``1``.
 
-    score : str or callable
+    score : str
         A str (``'missing-at-random'`` or ``'nonignorable'``) specifying the score function.
         Default is ``'missing-at-random'``.
 
@@ -135,7 +135,7 @@ class DoubleMLSSM(LinearScoreMixin, DoubleML):
 
         self._check_data(self._dml_data)
         self._is_cluster_data = self._dml_data.is_cluster_data
-        _check_score(self.score, ["missing-at-random", "nonignorable"])
+        _check_score(self.score, ["missing-at-random", "nonignorable"], allow_callable=False)
 
         # for both score function stratification by d and s is viable
         self._strata = self._dml_data.d.reshape(-1, 1) + 2 * self._dml_data.s.reshape(-1, 1)
