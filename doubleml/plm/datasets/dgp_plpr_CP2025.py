@@ -104,7 +104,7 @@ def make_plpr_CP2025(num_id=250, num_t=10, dim_x=30, theta=0.5, dgp_type="dgp1",
         time = time.astype(float)
     else:
         assert time_type == "datetime"
-        time = pd.to_datetime([f"2020-{m:02d}-01" for m in time])
+        time = np.tile(pd.date_range("2020-01-01", periods=num_t, freq="MS"), num_id)
 
     # individual terms
     a_i = np.repeat(np.random.normal(0, np.sqrt(sigma2_a), num_id), num_t)
