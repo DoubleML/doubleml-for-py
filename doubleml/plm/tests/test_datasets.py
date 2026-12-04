@@ -172,6 +172,19 @@ def test_make_plpr_CP2025_return_types(dgp_type, time_type):
 
 
 @pytest.mark.ci
+def test_make_plpr_CP2025_datetime_more_than_12_periods():
+    np.random.seed(3141)
+    num_id, num_t = 2, 13
+    res = make_plpr_CP2025(num_id=num_id, num_t=num_t, dim_x=3, time_type="datetime")
+    expected_time = pd.Series(pd.date_range("2020-01-01", "2021-01-01", freq="MS"), name="time")
+
+    assert len(res) == num_id * num_t
+    for unit_id in range(1, num_id + 1):
+        unit_time = res.loc[res["id"] == unit_id, "time"].reset_index(drop=True)
+        pd.testing.assert_series_equal(unit_time, expected_time)
+
+
+@pytest.mark.ci
 def test_make_plpr_CP2025_invalid_dgp_type(time_type):
     with pytest.raises(ValueError, match=msg_inv_dgp_type):
         _ = make_plpr_CP2025(num_id=100, dgp_type="dgp4", time_type=time_type)
