@@ -1,3 +1,5 @@
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -66,7 +68,7 @@ def test_ssm_exception_scores():
     def ssm_score(y, d, s, g_hat_d0, g_hat_d1, m_hat, pi_hat, smpls):
         pass
 
-    msg = r"score should be a string\. <function .*ssm_score at 0x[0-9a-f]+> was passed\."
+    msg = re.escape(f"score should be a string. {ssm_score} was passed.")
     with pytest.raises(TypeError, match=msg):
         _ = DoubleMLSSM(dml_data_mar, ml_g, ml_pi, ml_m, score=ssm_score)
 
