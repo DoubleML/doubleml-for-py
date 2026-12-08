@@ -7,8 +7,7 @@ from scipy.linalg import sqrtm
 from scipy.stats import norm
 
 from doubleml.utils._checks import _check_in_zero_one
-
-from ._estimation import _aggregate_coefs_and_ses
+from doubleml.utils._estimation import _aggregate_coefs_and_ses
 
 
 class DoubleMLBLP:

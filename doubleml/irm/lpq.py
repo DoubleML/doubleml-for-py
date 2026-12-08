@@ -10,7 +10,7 @@ from sklearn.utils.multiclass import type_of_target
 from doubleml.data.base_data import DoubleMLData
 from doubleml.double_ml import DoubleML
 from doubleml.double_ml_score_mixins import NonLinearScoreMixin
-from doubleml.utils._checks import _check_quantile, _check_score, _check_treatment, _check_zero_one_treatment
+from doubleml.utils._checks import _check_in_zero_one, _check_score, _check_treatment, _check_zero_one_treatment
 from doubleml.utils._estimation import (
     _cond_targets,
     _default_kde,
@@ -139,7 +139,7 @@ class DoubleMLLPQ(NonLinearScoreMixin, DoubleML):
 
         valid_score = ["LPQ"]
         _check_score(self.score, valid_score, allow_callable=False)
-        _check_quantile(self.quantile)
+        _check_in_zero_one(self.quantile, "quantile", include_zero=False, include_one=False)
         _check_treatment(self.treatment)
 
         if not isinstance(self.normalize_ipw, bool):

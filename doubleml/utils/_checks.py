@@ -49,11 +49,13 @@ def _check_integer(value, name, lower_bound=None, upper_bound=None):
     return
 
 
-def _check_float(value, name, lower_bound=None, upper_bound=None):
+def _check_float(value, name, lower_bound=None, upper_bound=None, finite=True):
     if not isinstance(value, float):
         raise TypeError(f"{name} must be of float type. {str(value)} of type {str(type(value))} was passed.")
     if np.isnan(value):
         raise ValueError(f"{name} must not be NaN. {str(value)} was passed.")
+    if finite and np.isinf(value):
+        raise ValueError(f"{name} must be finite. {str(value)} was passed.")
     if lower_bound is not None:
         if value < lower_bound:
             raise ValueError(f"{name} must be larger or equal to {lower_bound}. {str(value)} was passed.")
@@ -161,7 +163,7 @@ def _check_trimming(trimming_rule, trimming_threshold):
         )
     if not isinstance(trimming_threshold, float):
         raise TypeError("trimming_threshold has to be a float. " + f"Object of type {str(type(trimming_threshold))} passed.")
-    if (trimming_threshold <= 0) | (trimming_threshold >= 0.5):
+    if not 0 < trimming_threshold < 0.5:
         raise ValueError(
             "Invalid trimming_threshold " + str(trimming_threshold) + ". " + "trimming_threshold has to be between 0 and 0.5."
         )
@@ -187,15 +189,6 @@ def _check_treatment(treatment):
 
     if (treatment != 0) & (treatment != 1):
         raise ValueError("Treatment indicator has be either 0 or 1. " + f"Treatment indicator {str(treatment)} passed.")
-    return
-
-
-def _check_quantile(quantile):
-    if not isinstance(quantile, float):
-        raise TypeError("Quantile has to be a float. " + f"Object of type {str(type(quantile))} passed.")
-
-    if (quantile <= 0) | (quantile >= 1):
-        raise ValueError("Quantile has be between 0 or 1. " + f"Quantile {str(quantile)} passed.")
     return
 
 
