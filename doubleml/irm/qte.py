@@ -591,6 +591,8 @@ class DoubleMLQTE(SampleSplittingMixin):
         return
 
     def _check_quantile(self):
+        if len(self.quantiles) == 0:
+            raise ValueError("Quantiles must not be empty. At least one quantile must be passed.")
         if not np.all((self.quantiles > 0) & (self.quantiles < 1)):
             raise ValueError("Quantiles have be between 0 or 1. " + f"Quantiles {str(self.quantiles)} passed.")
 

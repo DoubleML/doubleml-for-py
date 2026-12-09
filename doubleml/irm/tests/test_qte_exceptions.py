@@ -65,6 +65,10 @@ def test_exception_quantiles():
     with pytest.raises(ValueError, match=msg):
         _ = DoubleMLQTE(dml_data_irm, ml_g, ml_m, quantiles=[0.5, np.nan])
 
+    msg = "Quantiles must not be empty. At least one quantile must be passed."
+    with pytest.raises(ValueError, match=msg):
+        _ = DoubleMLQTE(dml_data_irm, ml_g, ml_m, quantiles=[])
+
 
 @pytest.mark.ci
 def test_exception_ipw_normalization():
