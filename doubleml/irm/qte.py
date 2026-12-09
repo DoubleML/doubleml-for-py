@@ -549,7 +549,7 @@ class DoubleMLQTE(SampleSplittingMixin):
         return
 
     def _check_quantile(self):
-        if np.any(self.quantiles <= 0) | np.any(self.quantiles >= 1):
+        if not np.all((self.quantiles > 0) & (self.quantiles < 1)):
             raise ValueError("Quantiles have be between 0 or 1. " + f"Quantiles {str(self.quantiles)} passed.")
 
     def _initialize_models(self):

@@ -494,7 +494,7 @@ def test_doubleml_exception_weights():
 
 @pytest.mark.ci
 def test_doubleml_exception_quantiles():
-    msg = "Quantile has to be a float. Object of type <class 'str'> passed."
+    msg = r"quantile must be of float type\. 0\.4 of type <class 'str'> was passed\."
     with pytest.raises(TypeError, match=msg):
         _ = DoubleMLPQ(dml_data_irm, ml_g, ml_m, treatment=1, quantile="0.4")
     with pytest.raises(TypeError, match=msg):
@@ -502,7 +502,7 @@ def test_doubleml_exception_quantiles():
     with pytest.raises(TypeError, match=msg):
         _ = DoubleMLCVAR(dml_data_irm, ml_g, ml_m, treatment=1, quantile="0.4")
 
-    msg = "Quantile has be between 0 or 1. Quantile 1.0 passed."
+    msg = r"quantile must be in \(0,1\)\. 1\.0 was passed\."
     with pytest.raises(ValueError, match=msg):
         _ = DoubleMLPQ(dml_data_irm, ml_g, ml_m, treatment=1, quantile=1.0)
     with pytest.raises(ValueError, match=msg):

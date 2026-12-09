@@ -359,6 +359,82 @@ def test_s_col_setter():
     assert dml_data.s is None
 
 
+@pytest.fixture
+def ssm_rollback_data():
+    np.random.seed(3141)
+    df = make_ssm_data(n_obs=100, return_type=pd.DataFrame)
+    df["s_nan"] = 1.0
+    df.loc[0, "s_nan"] = np.nan
+    x_cols = [f"X{i + 1}" for i in np.arange(4)]
+    return DoubleMLSSMData(df, "y", "d", x_cols=x_cols, z_cols="X5", cluster_cols="X6", s_col="s")
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("s_col", "msg"),
+    [
+        ("y", r"outcome variable \(``y_col``\) and selection variable \(``s_col``\)"),
+        ("d", r"treatment variable \(``d_cols``\) and selection variable \(``s_col``\)"),
+        ("X1", r"covariate \(``x_cols``\) and selection variable \(``s_col``\)"),
+        ("X5", r"instrumental variable \(``z_cols``\) and selection variable \(``s_col``\)"),
+        ("X6", r"cluster variable\(s\) \(``cluster_cols``\) and selection variable \(``s_col``\)"),
+        ("s_nan", r"Input contains NaN"),
+    ],
+)
+def test_s_col_reassignment_rollback(ssm_rollback_data, s_col, msg):
+    """A rejected s_col reassignment raises and keeps the previous selection variable."""
+    dml_data = ssm_rollback_data
+    expected_s = dml_data.s.copy()
+    with pytest.raises(ValueError, match=msg):
+        dml_data.s_col = s_col
+    assert dml_data.s_col == "s"
+    np.testing.assert_array_equal(dml_data.s, expected_s)
+    # later setters re-run the disjoint check and must not be affected by the rejected value
+    dml_data.x_cols = ["X4", "X3", "X2", "X1"]
+    assert dml_data.x_cols == ["X4", "X3", "X2", "X1"]
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("init_kwargs", "attr", "value"),
+    [
+        ({}, "y_col", "col_nan"),
+        ({}, "d_cols", "col_nan"),
+        ({}, "x_cols", ["x1", "col_nan"]),
+        ({}, "z_cols", "col_nan"),
+        ({"x_cols": ["x1", "col_nan"], "force_all_x_finite": False}, "force_all_x_finite", True),
+        (
+            {"d_cols": ["d1", "col_nan"], "force_all_x_finite": False, "force_all_d_finite": False},
+            "force_all_d_finite",
+            True,
+        ),
+        (
+            {"d_cols": ["d1", "col_nan"], "use_other_treat_as_covariate": False, "force_all_d_finite": False},
+            "use_other_treat_as_covariate",
+            True,
+        ),
+    ],
+    ids=["y_col", "d_cols", "x_cols", "z_cols", "force_all_x_finite", "force_all_d_finite", "use_other_treat_as_covariate"],
+)
+def test_base_setter_reassignment_rollback(init_kwargs, attr, value):
+    """A reassignment rejected while updating the data arrays raises and keeps the previous value and arrays."""
+    np.random.seed(3141)
+    df = pd.DataFrame(np.random.normal(size=(50, 6)), columns=["y", "d1", "d2", "x1", "x2", "z"])
+    df["col_nan"] = 1.0
+    df.loc[0, "col_nan"] = np.nan
+    kwargs = {"y_col": "y", "d_cols": ["d1", "d2"], "x_cols": ["x1", "x2"], "z_cols": "z"} | init_kwargs
+    dml_data = DoubleMLData(df, **kwargs)
+    expected_value = getattr(dml_data, attr)
+    expected_arrays = {name: getattr(dml_data, name).copy() for name in ["y", "d", "x", "z"]}
+    with pytest.raises(ValueError, match=r"Input contains NaN"):
+        setattr(dml_data, attr, value)
+    assert getattr(dml_data, attr) == expected_value
+    for name, expected in expected_arrays.items():
+        np.testing.assert_array_equal(getattr(dml_data, name), expected)
+    # later setters re-run the checks and must not be affected by the rejected value
+    dml_data.x_cols = dml_data.x_cols[::-1]
+
+
 @pytest.mark.ci
 def test_rdd_data_score_col():
     """An invalid score_col raises at construction; a valid one is used as score and not as a covariate."""
@@ -395,6 +471,77 @@ def test_rdd_score_col_setter():
     msg = r"At least one variable/column is set as covariate \(``x_cols``\) and score variable \(``score_col``\)."
     with pytest.raises(ValueError, match=msg):
         dml_data.score_col = "x1"
+
+
+def _make_rdd_df(n_obs=100):
+    """Build an RDD DataFrame with columns ``y``, ``d``, ``score`` and covariates ``x0, x1, ...``."""
+    np.random.seed(3141)
+    data = make_simple_rdd_data(n_obs=n_obs)
+    x_cols = [f"x{i}" for i in range(data["X"].shape[1])]
+    df = pd.DataFrame(np.column_stack((data["Y"], data["D"], data["score"], data["X"])), columns=["y", "d", "score"] + x_cols)
+    return df, x_cols
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(("n_data", "n_score"), [(50, 40), (40, 50)])
+def test_rdd_from_arrays_inconsistent_lengths(n_data, n_score):
+    """RDD from_arrays rejects a score array that is shorter or longer than x, y and d."""
+    np.random.seed(3141)
+    data = make_simple_rdd_data(n_obs=50)
+
+    msg = rf"Found input variables with inconsistent numbers of samples: \[{n_data}, {n_data}, {n_data}, {n_score}\]"
+    with pytest.raises(ValueError, match=msg):
+        DoubleMLRDDData.from_arrays(data["X"][:n_data], data["Y"][:n_data], data["D"][:n_data], score=data["score"][:n_score])
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(("n_data", "n_s"), [(50, 40), (40, 50)])
+def test_ssm_from_arrays_inconsistent_lengths(n_data, n_s):
+    """SSM from_arrays rejects a selection array that is shorter or longer than x, y and d."""
+    np.random.seed(3141)
+    x, y, d, _, s = make_ssm_data(n_obs=50, dim_x=5, return_type="array")
+
+    msg = rf"Found input variables with inconsistent numbers of samples: \[{n_data}, {n_data}, {n_data}, {n_s}\]"
+    with pytest.raises(ValueError, match=msg):
+        DoubleMLSSMData.from_arrays(x[:n_data], y[:n_data], d[:n_data], s=s[:n_s])
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(("invalid_score", "msg"), [(np.nan, "Input contains NaN"), (np.inf, "Input contains infinity")])
+def test_rdd_data_invalid_score(invalid_score, msg):
+    """RDD data rejects non-finite score values at construction."""
+    df, _ = _make_rdd_df()
+    df.loc[0, "score"] = invalid_score
+
+    with pytest.raises(ValueError, match=msg):
+        DoubleMLRDDData(df, "y", "d", score_col="score")
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(("invalid_value", "msg"), [(np.nan, "Input contains NaN"), (np.inf, "Input contains infinity")])
+def test_rdd_score_col_setter_invalid_score(invalid_value, msg):
+    """The RDD score_col setter rejects a non-finite column and keeps the previous score variable."""
+    df, x_cols = _make_rdd_df()
+    df.loc[0, "x0"] = invalid_value
+    dml_data = DoubleMLRDDData(df, "y", "d", score_col="score", x_cols=x_cols[1:])
+
+    with pytest.raises(ValueError, match=msg):
+        dml_data.score_col = "x0"
+    assert dml_data.score_col == "score"
+    assert np.array_equal(dml_data.score, df["score"].values)
+
+
+@pytest.mark.ci
+def test_rdd_score_col_setter_overlap_keeps_previous_score():
+    """A score_col that overlaps the covariates raises and keeps the previous score variable."""
+    df, x_cols = _make_rdd_df()
+    dml_data = DoubleMLRDDData(df, "y", "d", score_col="score", x_cols=x_cols)
+
+    msg = r"At least one variable/column is set as covariate \(``x_cols``\) and score variable \(``score_col``\)."
+    with pytest.raises(ValueError, match=msg):
+        dml_data.score_col = "x0"
+    assert dml_data.score_col == "score"
+    assert np.array_equal(dml_data.score, df["score"].values)
 
 
 @pytest.mark.ci
@@ -600,8 +747,9 @@ def test_dml_data_w_missings(generate_data_irm_w_missings):
     msg = r"Input contains NaN."
     with pytest.raises(ValueError, match=msg):
         dml_data.force_all_x_finite = True
+    # the rejected value is not kept
+    assert dml_data.force_all_x_finite is False
 
-    assert dml_data.force_all_x_finite is True
     dml_data.force_all_x_finite = False
     assert dml_data.force_all_x_finite is False
     dml_data.force_all_x_finite = "allow-nan"
@@ -631,6 +779,12 @@ def test_dml_data_w_missing_d(generate_data1):
         "y": data["y"].values,
         "d": data["d"].values,
     }
+    for force_all_d_finite in ["allow-nan", False]:
+        dml_data_from_arrays = DoubleMLData.from_arrays(force_all_d_finite=force_all_d_finite, **np_args)
+        dml_data_from_constructor = DoubleMLData(force_all_d_finite=force_all_d_finite, **pd_args)
+        assert np.array_equal(dml_data_from_arrays.d, dml_data_from_constructor.d, equal_nan=True)
+        assert np.array_equal(dml_data_from_arrays.binary_treats, dml_data_from_constructor.binary_treats)
+
     msg = r"Input contains NaN."
     with pytest.raises(ValueError, match=msg):
         dml_data2 = DoubleMLData(force_all_d_finite=False, **pd_args)

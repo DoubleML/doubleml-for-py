@@ -10,7 +10,7 @@ from sklearn.utils.multiclass import type_of_target
 from doubleml import DoubleMLRDDData
 from doubleml.double_ml import DoubleML
 from doubleml.rdd._utils import _is_rdrobust_available
-from doubleml.utils._checks import _check_resampling_specification, _check_supports_sample_weights
+from doubleml.utils._checks import _check_in_zero_one, _check_resampling_specification, _check_supports_sample_weights
 from doubleml.utils.resampling import DoubleMLResampling
 
 # validate optional rdrobust import
@@ -393,10 +393,7 @@ class RDFlex:
         df_ci : pd.DataFrame
             A data frame with the confidence interval(s).
         """
-        if not isinstance(level, float):
-            raise TypeError(f"The confidence level must be of float type. {str(level)} of type {str(type(level))} was passed.")
-        if (level <= 0) | (level >= 1):
-            raise ValueError(f"The confidence level must be in (0,1). {str(level)} was passed.")
+        _check_in_zero_one(level, "The confidence level", include_zero=False, include_one=False)
 
         # compute critical values
         alpha = 1 - level

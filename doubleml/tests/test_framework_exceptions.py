@@ -183,6 +183,30 @@ def test_p_adjust_exceptions():
 
 
 @pytest.mark.ci
+def test_confint_rejects_nan_level() -> None:
+    """Reject a NaN confidence level before computing confidence intervals."""
+    with pytest.raises(ValueError, match=r"The confidence level must be in \(0,1\)\. nan was passed\."):
+        dml_framework_obj_1.confint(level=float("nan"))
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("parameter", "message"),
+    [
+        ("cf_y", r"cf_y must be in \[0,1\)\. nan was passed\."),
+        ("cf_d", r"cf_d must be in \[0,1\)\. nan was passed\."),
+        ("rho", r"The absolute value of rho must be in \[0,1\]\. nan was passed\."),
+        ("level", r"The confidence level must be in \(0,1\)\. nan was passed\."),
+        ("null_hypothesis", r"null_hypothesis must not be NaN\. nan was passed\."),
+    ],
+)
+def test_sensitivity_analysis_rejects_nan(parameter: str, message: str) -> None:
+    """Reject NaN sensitivity inputs with a parameter-specific error."""
+    with pytest.raises(ValueError, match=message):
+        dml_framework_obj_1.sensitivity_analysis(**{parameter: float("nan")})
+
+
+@pytest.mark.ci
 def test_sensitivity_exceptions():
     dml_no_sensitivity_dict = copy.deepcopy(doubleml_dict)
     dml_no_sensitivity_dict.pop("sensitivity_elements")

@@ -6,7 +6,8 @@ import statsmodels.api as sm
 from scipy.linalg import sqrtm
 from scipy.stats import norm
 
-from ._estimation import _aggregate_coefs_and_ses
+from doubleml.utils._checks import _check_in_zero_one
+from doubleml.utils._estimation import _aggregate_coefs_and_ses
 
 
 class DoubleMLBLP:
@@ -282,10 +283,7 @@ class DoubleMLBLP:
         if not isinstance(joint, bool):
             raise TypeError(f"joint must be True or False. Got {str(joint)}.")
 
-        if not isinstance(level, float):
-            raise TypeError(f"The confidence level must be of float type. {str(level)} of type {str(type(level))} was passed.")
-        if (level <= 0) | (level >= 1):
-            raise ValueError(f"The confidence level must be in (0,1). {str(level)} was passed.")
+        _check_in_zero_one(level, "The confidence level", include_zero=False, include_one=False)
 
         if not isinstance(n_rep_boot, int):
             raise TypeError(

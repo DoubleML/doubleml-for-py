@@ -11,6 +11,7 @@ from doubleml.double_ml_score_mixins import LinearScoreMixin
 from doubleml.utils._checks import (
     _check_binary_predictions,
     _check_finite_predictions,
+    _check_in_zero_one,
     _check_is_propensity,
     _check_score,
 )
@@ -682,10 +683,7 @@ class DoubleMLIIVM(LinearScoreMixin, DoubleML):
 
         if self.framework is None:
             raise ValueError("Apply fit() before robust_confset().")
-        if not isinstance(level, float):
-            raise TypeError(f"The confidence level must be of float type. {str(level)} of type {str(type(level))} was passed.")
-        if (level <= 0) | (level >= 1):
-            raise ValueError(f"The confidence level must be in (0,1). {str(level)} was passed.")
+        _check_in_zero_one(level, "The confidence level", include_zero=False, include_one=False)
 
         # compute critical values
         alpha = 1 - level
