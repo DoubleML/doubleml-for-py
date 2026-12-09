@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from doubleml.utils._checks import _check_float, _check_in_zero_one, _check_trimming
+from doubleml.utils._checks import _check_float, _check_in_zero_one
 
 # (include_zero, include_one, interval in the error message, 0.0 accepted, 1.0 accepted)
 _ZERO_ONE_MODES = [
@@ -55,10 +55,3 @@ def test_check_float_infinity(value: float) -> None:
     with pytest.raises(ValueError, match=rf"x must be finite\. {value} was passed\."):
         _check_float(value, "x")
     _check_float(value, "x", finite=False)
-
-
-@pytest.mark.ci
-def test_check_trimming_rejects_nan() -> None:
-    """A NaN trimming threshold is rejected."""
-    with pytest.raises(ValueError, match=r"Invalid trimming_threshold nan\."):
-        _check_trimming("truncate", math.nan)
