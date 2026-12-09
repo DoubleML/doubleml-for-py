@@ -61,6 +61,9 @@ def test_exception_quantiles():
     msg = r"Quantiles have be between 0 or 1. Quantiles \[0.2 2. \] passed."
     with pytest.raises(ValueError, match=msg):
         _ = DoubleMLQTE(dml_data_irm, ml_g, ml_m, quantiles=[0.2, 2])
+    msg = r"Quantiles have be between 0 or 1. Quantiles \[0.5 nan\] passed."
+    with pytest.raises(ValueError, match=msg):
+        _ = DoubleMLQTE(dml_data_irm, ml_g, ml_m, quantiles=[0.5, np.nan])
 
 
 @pytest.mark.ci

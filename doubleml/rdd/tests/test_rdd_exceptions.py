@@ -268,6 +268,15 @@ def test_rdd_exception_fit():
         rdd_model.fit(n_iterations=0)
 
 
+@pytest.mark.ci
+def test_rdd_confint_rejects_nan_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reject a NaN confidence level without calling the optional RD estimator."""
+    monkeypatch.setattr("doubleml.rdd.rdd.rdrobust", object())
+    rdd_model = RDFlex(dml_data, ml_g, h_fs=1.0)
+    with pytest.raises(ValueError, match=r"The confidence level must be in \(0,1\)\. nan was passed\."):
+        rdd_model.confint(level=float("nan"))
+
+
 @pytest.mark.ci_rdd
 def test_rdd_warning_kwargs():
     msg = r"Key-worded arguments contain: {'h'}.\n" "Iterative bandwidth selection will be overwritten by provided values."
