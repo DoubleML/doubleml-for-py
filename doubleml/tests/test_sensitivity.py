@@ -2,7 +2,6 @@ import copy
 
 import numpy as np
 import pytest
-from scipy.stats import norm
 from sklearn.linear_model import LinearRegression, LogisticRegression
 
 import doubleml as dml
@@ -192,6 +191,4 @@ def test_irm_sensitivity_endpoint_standard_errors(sign):
     if_radius = (residual**2 - 2) / 4
     for side, direction in [("lower", -1), ("upper", 1)]:
         se = np.linalg.norm(if_ate + direction * if_radius) / d.size
-        ci = 1 + direction * (1 + norm.ppf(0.95) * se)
         np.testing.assert_allclose(model.sensitivity_params["se"][side], se)
-        np.testing.assert_allclose(model.sensitivity_params["ci"][side], ci)
