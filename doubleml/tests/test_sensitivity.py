@@ -187,8 +187,8 @@ def test_irm_sensitivity_endpoint_standard_errors(sign):
     model.sensitivity_analysis(cf_y=0.25, cf_d=1 / 3, rho=1.0, level=0.95)
 
     # With propensity 1/2, nu^2 = 4 is constant. The bias radius is sqrt(E[residual^2] / 2) = 1.
-    if_ate = 2 * (2 * d - 1) * residual
-    if_radius = (residual**2 - 2) / 4
+    ate_influence = 2 * (2 * d - 1) * residual
+    radius_influence = (residual**2 - 2) / 4
     for side, direction in [("lower", -1), ("upper", 1)]:
-        se = np.linalg.norm(if_ate + direction * if_radius) / d.size
+        se = np.linalg.norm(ate_influence + direction * radius_influence) / d.size
         np.testing.assert_allclose(model.sensitivity_params["se"][side], se)
