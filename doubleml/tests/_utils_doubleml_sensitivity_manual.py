@@ -13,7 +13,7 @@ def doubleml_sensitivity_manual(sensitivity_elements, all_coefs, psi, psi_deriv,
     nu2 = sensitivity_elements["nu2"]
     psi_sigma = sensitivity_elements["psi_sigma2"]
     psi_nu = sensitivity_elements["psi_nu2"]
-    psi_scaled = np.divide(psi, np.mean(psi_deriv, axis=0))
+    psi_scaled = -np.divide(psi, np.mean(psi_deriv, axis=0))
 
     confounding_strength = np.multiply(np.abs(rho), np.sqrt(np.multiply(cf_y, np.divide(cf_d, 1.0 - cf_d))))
     S = np.sqrt(np.multiply(sigma2, nu2))

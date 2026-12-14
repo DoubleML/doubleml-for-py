@@ -609,8 +609,8 @@ class DoubleMLFramework:
         _check_in_zero_one(abs(rho), "The absolute value of rho")
         _check_in_zero_one(level, "The confidence level", include_zero=False, include_one=False)
 
-        # set elements for readability
-        psi_scaled = self.scaled_psi
+        # scaled_psi stores psi / J. The influence function of theta is -psi / J.
+        psi_scaled = -self.scaled_psi
         max_bias = self.sensitivity_elements["max_bias"]
         psi_max_bias = self.sensitivity_elements["psi_max_bias"]
 

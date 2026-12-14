@@ -2,6 +2,7 @@ import copy
 
 import numpy as np
 import pytest
+from scipy.stats import norm
 from sklearn.linear_model import LinearRegression, LogisticRegression
 
 import doubleml as dml
@@ -170,3 +171,27 @@ def test_doubleml_sensitivity_nu2_reestimation_centered():
     np.testing.assert_allclose(dml_irm.sensitivity_elements["psi_nu2"], np.square(riesz_rep) - nu2, rtol=1e-9, atol=1e-9)
     psi_max_bias = dml_irm.framework.sensitivity_elements["psi_max_bias"]
     np.testing.assert_allclose(np.mean(psi_max_bias, axis=0), 0.0, atol=1e-10)
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_irm_sensitivity_endpoint_standard_errors(sign):
+    """Reversing residual skewness reverses which endpoint has the larger standard error."""
+    d = np.tile([1, 1, 1, 1, 0, 0, 0, 0], 2)
+    residual = sign * np.tile([-1, -1, -1, 3, -1, 1, 1, -1], 2)
+    data = dml.DoubleMLData.from_arrays(np.zeros((d.size, 1)), d + residual, d)
+    model = dml.DoubleMLIRM(data, LinearRegression(), LogisticRegression(), n_folds=2, draw_sample_splitting=False)
+    left, right = np.split(np.arange(d.size), 2)
+    model.set_sample_splitting([(left, right), (right, left)])
+    preds = {"ml_g0": np.zeros((d.size, 1)), "ml_g1": np.ones((d.size, 1)), "ml_m": np.full((d.size, 1), 0.5)}
+    model.fit(external_predictions={"d": preds})
+    model.sensitivity_analysis(cf_y=0.25, cf_d=1 / 3, rho=1.0, level=0.95)
+
+    # With propensity 1/2, nu^2 = 4 is constant. The bias radius is sqrt(E[residual^2] / 2) = 1.
+    if_ate = 2 * (2 * d - 1) * residual
+    if_radius = (residual**2 - 2) / 4
+    for side, direction in [("lower", -1), ("upper", 1)]:
+        se = np.linalg.norm(if_ate + direction * if_radius) / d.size
+        ci = 1 + direction * (1 + norm.ppf(0.95) * se)
+        np.testing.assert_allclose(model.sensitivity_params["se"][side], se)
+        np.testing.assert_allclose(model.sensitivity_params["ci"][side], ci)
