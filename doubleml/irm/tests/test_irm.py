@@ -1,3 +1,5 @@
+"""Compare DoubleMLIRM against a manual implementation."""
+
 import math
 
 import numpy as np
@@ -335,7 +337,7 @@ def dml_irm_weights_fixture(n_rep):
 
     # First stage estimation
     ml_g = LinearRegression()
-    ml_m = LogisticRegression(penalty="l2", random_state=42)
+    ml_m = LogisticRegression(random_state=42)
 
     # ATE with and without weights
     dml_irm_obj_ate_no_weights = dml.DoubleMLIRM(obj_dml_data, ml_g=clone(ml_g), ml_m=clone(ml_m), score="ATE", **kwargs)
