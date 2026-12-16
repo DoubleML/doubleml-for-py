@@ -1,3 +1,5 @@
+"""Compare DoubleMLSSM against a manual implementation."""
+
 import math
 
 import numpy as np
@@ -11,7 +13,7 @@ from ...tests._utils import draw_smpls
 from ._utils_ssm_manual import fit_selection
 
 
-@pytest.fixture(scope="module", params=[[LassoCV(), LogisticRegressionCV(penalty="l1", solver="liblinear")]])
+@pytest.fixture(scope="module", params=[[LassoCV(), LogisticRegressionCV()]])
 def learner(request):
     return request.param
 

@@ -3,7 +3,7 @@
 import re
 
 import pytest
-from sklearn import config_context
+from sklearn import config_context, get_config
 from sklearn.compose import TransformedTargetRegressor
 from sklearn.ensemble import (
     BaggingRegressor,
@@ -125,6 +125,14 @@ def test_check_supports_sample_weights_invalid_meta_estimators(learner, reason):
         _check_supports_sample_weights(learner, "ml_g")
 
 
+def _explicit_routing_context():
+    """Enable metadata routing without automatic requests (scikit-learn >= 1.10 requests sample weights by default)."""
+    config = {"enable_metadata_routing": True}
+    if "enable_metadata_auto_requests" in get_config():
+        config["enable_metadata_auto_requests"] = False
+    return config_context(**config)
+
+
 def _valid_routing_learners():
     pipe_scaler_unweighted = make_pipeline(
         StandardScaler().set_fit_request(sample_weight=False), Lasso().set_fit_request(sample_weight=True)
@@ -162,6 +170,6 @@ def test_check_supports_sample_weights_metadata_routing_valid(i_learner):
 def test_check_supports_sample_weights_metadata_routing_invalid(i_learner):
     """With metadata routing, learners with (nested) steps that do not request the weights fail."""
     msg = r"(?s)The ml_g learner .* does not support sample weights\. .*Metadata routing: \[sample_weight\] are passed but"
-    with config_context(enable_metadata_routing=True):
+    with _explicit_routing_context():
         with pytest.raises(ValueError, match=msg):
             _check_supports_sample_weights(_invalid_routing_learners()[i_learner], "ml_g")
