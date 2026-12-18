@@ -237,6 +237,16 @@ def test_doubleml_set_sample_splitting_invalid_sets():
     with pytest.raises(ValueError, match=msg):
         dml_plr.set_sample_splitting(smpls)
 
+    smpls = [(np.array([], dtype=int), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])]
+    msg = "Invalid sample split. Train indices must not be empty."
+    with pytest.raises(ValueError, match=msg):
+        dml_plr.set_sample_splitting(smpls)
+
+    smpls = [([0, 1, 2, 3, 4], np.array([], dtype=int)), ([5, 6, 7, 8, 9], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])]
+    msg = "Invalid sample split. Test indices must not be empty."
+    with pytest.raises(ValueError, match=msg):
+        dml_plr.set_sample_splitting(smpls)
+
 
 @pytest.mark.ci
 def test_doubleml_set_sample_splitting_shuffled_indices():
