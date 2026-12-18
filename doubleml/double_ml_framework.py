@@ -609,8 +609,8 @@ class DoubleMLFramework:
         _check_in_zero_one(abs(rho), "The absolute value of rho")
         _check_in_zero_one(level, "The confidence level", include_zero=False, include_one=False)
 
-        # set elements for readability
-        psi_scaled = self.scaled_psi
+        # The bootstrap uses scaled_psi = psi / J. Sensitivity bounds use the influence function -psi / J.
+        theta_influence = -self.scaled_psi
         max_bias = self.sensitivity_elements["max_bias"]
         psi_max_bias = self.sensitivity_elements["psi_max_bias"]
 
@@ -621,8 +621,8 @@ class DoubleMLFramework:
         all_theta_lower = self.all_thetas - np.multiply(confounding_strength, np.squeeze(max_bias, axis=0))
         all_theta_upper = self.all_thetas + np.multiply(confounding_strength, np.squeeze(max_bias, axis=0))
 
-        psi_lower = psi_scaled - np.multiply(confounding_strength, psi_max_bias)
-        psi_upper = psi_scaled + np.multiply(confounding_strength, psi_max_bias)
+        psi_lower = theta_influence - np.multiply(confounding_strength, psi_max_bias)
+        psi_upper = theta_influence + np.multiply(confounding_strength, psi_max_bias)
 
         # shape (n_thetas, n_reps); includes scaling with n^{-1/2}
         all_sigma_lower = np.full_like(all_theta_lower, fill_value=np.nan)
