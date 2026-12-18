@@ -3,9 +3,18 @@ from decimal import Decimal
 import numpy as np
 import pandas as pd
 import pytest
-from sklearn.linear_model import Lasso, LogisticRegression
+from sklearn.linear_model import Lasso, LinearRegression, LogisticRegression
 
-from doubleml import DoubleMLData, DoubleMLDIDCS, DoubleMLDIDData, DoubleMLPLR, DoubleMLRDDData, DoubleMLSSM, DoubleMLSSMData
+from doubleml import (
+    DoubleMLData,
+    DoubleMLDIDCS,
+    DoubleMLDIDData,
+    DoubleMLPanelData,
+    DoubleMLPLR,
+    DoubleMLRDDData,
+    DoubleMLSSM,
+    DoubleMLSSMData,
+)
 from doubleml.data.base_data import DoubleMLBaseData
 from doubleml.did.datasets import make_did_SZ2020
 from doubleml.irm.datasets import make_ssm_data
@@ -433,6 +442,124 @@ def test_base_setter_reassignment_rollback(init_kwargs, attr, value):
         np.testing.assert_array_equal(getattr(dml_data, name), expected)
     # later setters re-run the checks and must not be affected by the rejected value
     dml_data.x_cols = dml_data.x_cols[::-1]
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("attr", "value", "init_kwargs", "expected_outcome", "expected_treats", "panel"),
+    [
+        ("y_col", "y_bin", {}, True, {"d_cont": False}, False),
+        ("y_col", "y_cont", {"y_col": "y_bin"}, False, {"d_cont": False}, False),
+        ("d_cols", "d_bin", {}, False, {"d_bin": True}, False),
+        ("d_cols", ["d_bin", "d_cont"], {}, False, {"d_bin": True, "d_cont": False}, False),
+        ("force_all_d_finite", True, {"d_cols": "d_bin", "force_all_d_finite": False}, False, {"d_bin": True}, False),
+        (
+            "force_all_d_finite",
+            "allow-nan",
+            {"d_cols": "d_bin"},
+            False,
+            {"d_bin": False},
+            False,
+        ),
+        ("y_col", "str_col", {}, False, {"d_cont": False}, False),
+        ("d_cols", "str_col", {}, False, {"str_col": False}, False),
+        ("y_col", "cplx_col", {}, False, {"d_cont": False}, False),
+        ("d_cols", "cplx_col", {}, False, {"cplx_col": False}, False),
+        ("d_cols", "g", {}, False, {"g": False}, True),
+    ],
+    ids=[
+        "y_cont_to_binary",
+        "y_binary_to_cont",
+        "d_cont_to_binary",
+        "d_single_to_multiple",
+        "d_finite_false_to_true",
+        "d_finite_true_to_allow_nan",
+        "string_outcome",
+        "string_treatment",
+        "complex_outcome",
+        "complex_treatment",
+        "datetime_panel_treatment",
+    ],
+)
+def test_base_setter_reassignment_updates_binary_flags(attr, value, init_kwargs, expected_outcome, expected_treats, panel):
+    """Successful reassignments update binary flags."""
+    np.random.seed(3141)
+    if panel:
+        data = pd.DataFrame(
+            {
+                "id": np.repeat(np.arange(4), 3),
+                "t": np.tile(np.arange(3), 4),
+                "y": np.random.normal(size=12),
+                "d": np.repeat([0, 1, 0, 1], 3),
+                "g": np.repeat(pd.date_range("2020-01-01", periods=4), 3),
+                "x": np.random.normal(size=12),
+            }
+        )
+        dml_data = DoubleMLPanelData(data, "y", "d", "t", "id", x_cols="x", static_panel=True, datetime_unit="D")
+        setattr(dml_data, attr, value)
+        assert dml_data.binary_outcome == expected_outcome
+        pd.testing.assert_series_equal(dml_data.binary_treats, pd.Series(expected_treats, dtype=bool))
+        np.testing.assert_array_equal(dml_data.g_values, np.sort(np.unique(data["g"])))
+        return
+
+    df = pd.DataFrame(
+        {
+            "y_cont": np.random.normal(size=50),
+            "y_bin": np.random.binomial(1, 0.5, size=50).astype(float),
+            "d_cont": np.random.normal(size=50),
+            "d_bin": np.random.binomial(1, 0.5, size=50).astype(float),
+            "x1": np.random.normal(size=50),
+            "str_col": ["0", "1"] * 25,
+            "cplx_col": np.random.normal(size=50) + 1j,
+        }
+    )
+    kwargs = {"y_col": "y_cont", "d_cols": "d_cont", "x_cols": ["x1"]} | init_kwargs
+    dml_data = DoubleMLData(df, **kwargs)
+    setattr(dml_data, attr, value)
+
+    assert dml_data.binary_outcome == expected_outcome
+    pd.testing.assert_series_equal(dml_data.binary_treats, pd.Series(expected_treats, dtype=bool))
+
+    if attr == "d_cols" and value == "d_bin":
+        DoubleMLPLR(dml_data, LinearRegression(), LogisticRegression(), n_folds=2)
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    ("attr", "value", "match"),
+    [
+        ("y_col", "d_bin", r"outcome variable .* treatment variable"),
+        ("d_cols", "y_cont", r"outcome variable .* treatment variable"),
+    ],
+)
+def test_base_setter_reassignment_keeps_binary_flags_on_error(attr, value, match):
+    """Rejected role reassignments leave both binary flags unchanged."""
+    np.random.seed(3141)
+    df = pd.DataFrame(
+        {
+            "y_cont": np.random.normal(size=50),
+            "d_bin": np.random.binomial(1, 0.5, size=50).astype(float),
+            "x1": np.random.normal(size=50),
+            "str_col": ["0", "1"] * 25,
+        }
+    )
+    dml_data = DoubleMLData(df, y_col="y_cont", d_cols="d_bin", x_cols=["x1"])
+    expected_y_col = dml_data.y_col
+    expected_d_cols = dml_data.d_cols.copy()
+    expected_binary_outcome = dml_data.binary_outcome
+    expected_binary_treats = dml_data.binary_treats.copy()
+    expected_y = dml_data.y.copy()
+    expected_d = dml_data.d.copy()
+
+    with pytest.raises(ValueError, match=match):
+        setattr(dml_data, attr, value)
+
+    assert dml_data.y_col == expected_y_col
+    assert dml_data.d_cols == expected_d_cols
+    assert dml_data.binary_outcome == expected_binary_outcome
+    pd.testing.assert_series_equal(dml_data.binary_treats, expected_binary_treats)
+    np.testing.assert_array_equal(dml_data.y, expected_y)
+    np.testing.assert_array_equal(dml_data.d, expected_d)
 
 
 @pytest.mark.ci
