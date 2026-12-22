@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.linear_model import LogisticRegression
+from sklearn.utils.validation import check_is_fitted
 
 from doubleml import DoubleMLData, DoubleMLPQ
 from doubleml.irm.datasets import make_irm_data
@@ -143,3 +144,44 @@ def test_doubleml_pq_external_ml_m_matches_internal(treatment, normalize_ipw):
     # compare the preliminary IPW estimate (start value) directly: a wrong one can still yield the same coef
     assert math.isclose(dml_pq._coef_start_val, dml_pq_ext._coef_start_val, rel_tol=1e-9, abs_tol=1e-9)
     assert math.isclose(dml_pq.coef.item(), dml_pq_ext.coef.item(), rel_tol=1e-9, abs_tol=1e-9)
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize("ext_learners", [["ml_g"], ["ml_m"], ["ml_g", "ml_m"]])
+def test_doubleml_pq_external_predictions_store_models(ext_learners):
+    """External predictions can be combined with store_models=True; no models are stored for the external learners."""
+    np.random.seed(3141)
+    n_folds, n_rep = 3, 2
+    dml_data = DoubleMLData(make_irm_data(theta=1, n_obs=500, dim_x=5, return_type="DataFrame"), "y", "d")
+    all_smpls = draw_smpls(dml_data.n_obs, n_folds, n_rep=n_rep, groups=None)
+
+    def fit_pq(external_predictions=None, store_models=False):
+        dml_pq = DoubleMLPQ(
+            dml_data,
+            ml_g=LogisticRegression(random_state=42),
+            ml_m=LogisticRegression(random_state=42),
+            n_folds=n_folds,
+            n_rep=n_rep,
+            draw_sample_splitting=False,
+        )
+        dml_pq.set_sample_splitting(all_smpls)
+        return dml_pq.fit(external_predictions=external_predictions, store_models=store_models)
+
+    dml_pq = fit_pq()
+    ext_predictions = {"d": {learner: dml_pq.predictions[learner][:, :, 0] for learner in ext_learners}}
+    dml_pq_ext = fit_pq(ext_predictions)
+    dml_pq_ext_models = fit_pq(ext_predictions, store_models=True)
+
+    # storing the models doesn't change the estimate
+    assert math.isclose(dml_pq_ext_models.coef.item(), dml_pq_ext.coef.item(), rel_tol=1e-12, abs_tol=1e-12)
+    for learner in dml_pq_ext_models.params_names:
+        models = dml_pq_ext_models.models[learner]["d"]
+        assert len(models) == n_rep
+        for i_rep in range(n_rep):
+            if learner in ext_learners:
+                # no models are fitted for learners with external predictions
+                assert models[i_rep] is None
+            else:
+                assert len(models[i_rep]) == n_folds
+                for model in models[i_rep]:
+                    check_is_fitted(model)
