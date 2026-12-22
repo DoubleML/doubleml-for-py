@@ -531,11 +531,12 @@ class DoubleMLData(DoubleMLBaseData):
             self._d_cols = value
             try:
                 self._check_disjoint_sets()
+                binary_treats = self._check_binary_treats()
                 self.set_x_d(self.d_cols[0])
-            except ValueError:
+            except (TypeError, ValueError):
                 self._d_cols = previous_value
                 raise
-            self._refresh_binary_flags()
+            self._binary_treats = binary_treats
 
     @property
     def y_col(self):
@@ -563,11 +564,12 @@ class DoubleMLData(DoubleMLBaseData):
             self._y_col = value
             try:
                 self._check_disjoint_sets()
+                binary_outcome = self._check_binary_outcome()
                 self._set_y_z()
-            except ValueError:
+            except (TypeError, ValueError):
                 self._y_col = previous_value
                 raise
-            self._refresh_binary_flags()
+            self._binary_outcome = binary_outcome
 
     @property
     def z_cols(self):
@@ -706,12 +708,13 @@ class DoubleMLData(DoubleMLBaseData):
             previous_value = self._force_all_d_finite
             self._force_all_d_finite = value
             try:
+                binary_treats = self._check_binary_treats()
                 # by default, we initialize to the first treatment variable
                 self.set_x_d(self.d_cols[0])
-            except ValueError:
+            except (TypeError, ValueError):
                 self._force_all_d_finite = previous_value
                 raise
-            self._refresh_binary_flags()
+            self._binary_treats = binary_treats
 
     def _set_y_z(self):
         def _set_attr(col):
@@ -773,18 +776,6 @@ class DoubleMLData(DoubleMLBaseData):
         z_cols_set = set(self.z_cols or [])
         cluster_cols_set = set(self.cluster_cols or [])
         return [cluster_cols_set, z_cols_set]
-
-    def _refresh_binary_flags(self):
-        """Recompute the cached binary flags after a reassignment."""
-        # columns the binary check cannot handle (e.g. datetime, string or complex values) are not binary
-        try:
-            self._binary_treats = self._check_binary_treats()
-        except (TypeError, ValueError):
-            self._binary_treats = pd.Series(False, index=self.d_cols)
-        try:
-            self._binary_outcome = self._check_binary_outcome()
-        except (TypeError, ValueError):
-            self._binary_outcome = False
 
     def _check_binary_treats(self):
         is_binary = pd.Series(dtype=bool, index=self.d_cols)

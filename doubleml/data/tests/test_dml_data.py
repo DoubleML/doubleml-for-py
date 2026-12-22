@@ -446,26 +446,14 @@ def test_base_setter_reassignment_rollback(init_kwargs, attr, value):
 
 @pytest.mark.ci
 @pytest.mark.parametrize(
-    ("attr", "value", "init_kwargs", "expected_outcome", "expected_treats", "panel"),
+    ("attr", "value", "init_kwargs", "expected_outcome", "expected_treats"),
     [
-        ("y_col", "y_bin", {}, True, {"d_cont": False}, False),
-        ("y_col", "y_cont", {"y_col": "y_bin"}, False, {"d_cont": False}, False),
-        ("d_cols", "d_bin", {}, False, {"d_bin": True}, False),
-        ("d_cols", ["d_bin", "d_cont"], {}, False, {"d_bin": True, "d_cont": False}, False),
-        ("force_all_d_finite", True, {"d_cols": "d_bin", "force_all_d_finite": False}, False, {"d_bin": True}, False),
-        (
-            "force_all_d_finite",
-            "allow-nan",
-            {"d_cols": "d_bin"},
-            False,
-            {"d_bin": False},
-            False,
-        ),
-        ("y_col", "str_col", {}, False, {"d_cont": False}, False),
-        ("d_cols", "str_col", {}, False, {"str_col": False}, False),
-        ("y_col", "cplx_col", {}, False, {"d_cont": False}, False),
-        ("d_cols", "cplx_col", {}, False, {"cplx_col": False}, False),
-        ("d_cols", "g", {}, False, {"g": False}, True),
+        ("y_col", "y_bin", {}, True, {"d_cont": False}),
+        ("y_col", "y_cont", {"y_col": "y_bin"}, False, {"d_cont": False}),
+        ("d_cols", "d_bin", {}, False, {"d_bin": True}),
+        ("d_cols", ["d_bin", "d_cont"], {}, False, {"d_bin": True, "d_cont": False}),
+        ("force_all_d_finite", True, {"d_cols": "d_bin", "force_all_d_finite": False}, False, {"d_bin": True}),
+        ("force_all_d_finite", "allow-nan", {"d_cols": "d_bin"}, False, {"d_bin": False}),
     ],
     ids=[
         "y_cont_to_binary",
@@ -474,34 +462,11 @@ def test_base_setter_reassignment_rollback(init_kwargs, attr, value):
         "d_single_to_multiple",
         "d_finite_false_to_true",
         "d_finite_true_to_allow_nan",
-        "string_outcome",
-        "string_treatment",
-        "complex_outcome",
-        "complex_treatment",
-        "datetime_panel_treatment",
     ],
 )
-def test_base_setter_reassignment_updates_binary_flags(attr, value, init_kwargs, expected_outcome, expected_treats, panel):
+def test_base_setter_reassignment_updates_binary_flags(attr, value, init_kwargs, expected_outcome, expected_treats):
     """Successful reassignments update binary flags."""
     np.random.seed(3141)
-    if panel:
-        data = pd.DataFrame(
-            {
-                "id": np.repeat(np.arange(4), 3),
-                "t": np.tile(np.arange(3), 4),
-                "y": np.random.normal(size=12),
-                "d": np.repeat([0, 1, 0, 1], 3),
-                "g": np.repeat(pd.date_range("2020-01-01", periods=4), 3),
-                "x": np.random.normal(size=12),
-            }
-        )
-        dml_data = DoubleMLPanelData(data, "y", "d", "t", "id", x_cols="x", static_panel=True, datetime_unit="D")
-        setattr(dml_data, attr, value)
-        assert dml_data.binary_outcome == expected_outcome
-        pd.testing.assert_series_equal(dml_data.binary_treats, pd.Series(expected_treats, dtype=bool))
-        np.testing.assert_array_equal(dml_data.g_values, np.sort(np.unique(data["g"])))
-        return
-
     df = pd.DataFrame(
         {
             "y_cont": np.random.normal(size=50),
@@ -509,8 +474,6 @@ def test_base_setter_reassignment_updates_binary_flags(attr, value, init_kwargs,
             "d_cont": np.random.normal(size=50),
             "d_bin": np.random.binomial(1, 0.5, size=50).astype(float),
             "x1": np.random.normal(size=50),
-            "str_col": ["0", "1"] * 25,
-            "cplx_col": np.random.normal(size=50) + 1j,
         }
     )
     kwargs = {"y_col": "y_cont", "d_cols": "d_cont", "x_cols": ["x1"]} | init_kwargs
@@ -526,14 +489,19 @@ def test_base_setter_reassignment_updates_binary_flags(attr, value, init_kwargs,
 
 @pytest.mark.ci
 @pytest.mark.parametrize(
-    ("attr", "value", "match"),
+    ("attr", "value", "exc", "match"),
     [
-        ("y_col", "d_bin", r"outcome variable .* treatment variable"),
-        ("d_cols", "y_cont", r"outcome variable .* treatment variable"),
+        ("y_col", "d_bin", ValueError, r"outcome variable .* treatment variable"),
+        ("d_cols", "y_cont", ValueError, r"outcome variable .* treatment variable"),
+        ("y_col", "str_col", TypeError, r"unsupported operand type"),
+        ("d_cols", "str_col", TypeError, r"unsupported operand type"),
+        ("y_col", "cplx_col", ValueError, r"Complex data not supported"),
+        ("d_cols", "cplx_col", ValueError, r"Complex data not supported"),
     ],
+    ids=["y_disjoint", "d_disjoint", "y_string", "d_string", "y_complex", "d_complex"],
 )
-def test_base_setter_reassignment_keeps_binary_flags_on_error(attr, value, match):
-    """Rejected role reassignments leave both binary flags unchanged."""
+def test_base_setter_reassignment_keeps_binary_flags_on_error(attr, value, exc, match):
+    """A reassignment rejected as at construction keeps the previous value, arrays and binary flags."""
     np.random.seed(3141)
     df = pd.DataFrame(
         {
@@ -541,9 +509,14 @@ def test_base_setter_reassignment_keeps_binary_flags_on_error(attr, value, match
             "d_bin": np.random.binomial(1, 0.5, size=50).astype(float),
             "x1": np.random.normal(size=50),
             "str_col": ["0", "1"] * 25,
+            "cplx_col": np.random.normal(size=50) + 1j,
         }
     )
-    dml_data = DoubleMLData(df, y_col="y_cont", d_cols="d_bin", x_cols=["x1"])
+    kwargs = {"y_col": "y_cont", "d_cols": "d_bin", "x_cols": ["x1"]}
+    with pytest.raises(exc, match=match):
+        DoubleMLData(df, **(kwargs | {attr: value}))
+
+    dml_data = DoubleMLData(df, **kwargs)
     expected_y_col = dml_data.y_col
     expected_d_cols = dml_data.d_cols.copy()
     expected_binary_outcome = dml_data.binary_outcome
@@ -551,7 +524,7 @@ def test_base_setter_reassignment_keeps_binary_flags_on_error(attr, value, match
     expected_y = dml_data.y.copy()
     expected_d = dml_data.d.copy()
 
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(exc, match=match):
         setattr(dml_data, attr, value)
 
     assert dml_data.y_col == expected_y_col
@@ -560,6 +533,34 @@ def test_base_setter_reassignment_keeps_binary_flags_on_error(attr, value, match
     pd.testing.assert_series_equal(dml_data.binary_treats, expected_binary_treats)
     np.testing.assert_array_equal(dml_data.y, expected_y)
     np.testing.assert_array_equal(dml_data.d, expected_d)
+
+
+@pytest.mark.ci
+def test_panel_d_cols_reassignment_rejects_datetime_static_treatment():
+    """A static panel rejects a datetime treatment on reassignment as at construction and keeps its state."""
+    np.random.seed(3141)
+    data = pd.DataFrame(
+        {
+            "id": np.repeat(np.arange(4), 3),
+            "t": np.tile(np.arange(3), 4),
+            "y": np.random.normal(size=12),
+            "d": np.repeat([0, 1, 0, 1], 3),
+            "g": np.repeat(pd.date_range("2020-01-01", periods=4), 3),
+            "x": np.random.normal(size=12),
+        }
+    )
+    kwargs = {"t_col": "t", "id_col": "id", "x_cols": "x", "static_panel": True, "datetime_unit": "D"}
+    msg = r"cannot perform __pow__"
+    with pytest.raises(TypeError, match=msg):
+        DoubleMLPanelData(data, "y", "g", **kwargs)
+
+    dml_data = DoubleMLPanelData(data, "y", "d", **kwargs)
+    with pytest.raises(TypeError, match=msg):
+        dml_data.d_cols = "g"
+
+    assert dml_data.d_cols == ["d"]
+    pd.testing.assert_series_equal(dml_data.binary_treats, pd.Series({"d": True}, dtype=bool))
+    np.testing.assert_array_equal(dml_data.g_values, [0, 1])
 
 
 @pytest.mark.ci
