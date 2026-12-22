@@ -1,4 +1,4 @@
-"""Test the validation of externally supplied cluster sample splits."""
+"""Test the validation of externally supplied sample splits."""
 
 import numpy as np
 import pytest
@@ -73,3 +73,22 @@ def test_check_sample_splitting_invalid_cluster_partition(i_rep: int, i_fold: in
     msg = r"Invalid cluster partition provided\. At least one inner list does not form a partition\."
     with pytest.raises(ValueError, match=msg):
         _check_sample_splitting(all_smpls, all_smpls_cluster, dml_data, True)
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    "smpls, msg",
+    [
+        ([([], [0, 1, 2, 3])], "Train indices must not be empty"),
+        (([], [0, 1, 2, 3]), "Train indices must not be empty"),
+        ([([0, 1], []), ([0, 1], [2, 3]), ([2, 3], [0, 1])], "Test indices must not be empty"),
+        ([[([0, 1], []), ([0, 1], [2, 3]), ([2, 3], [0, 1])]], "Test indices must not be empty"),
+    ],
+)
+def test_check_sample_splitting_empty_indices(smpls: list | tuple, msg: str) -> None:
+    """Empty train or test indices are rejected with a dedicated error instead of the dtype error."""
+    rng = np.random.default_rng(42)
+    dml_data = DoubleMLData.from_arrays(rng.normal(size=(4, 2)), rng.normal(size=4), rng.normal(size=4))
+
+    with pytest.raises(ValueError, match=rf"Invalid sample split\. {msg}\."):
+        _check_sample_splitting(smpls, None, dml_data, False)
