@@ -1003,8 +1003,11 @@ class DoubleMLDIDMulti:
             "weight_masks": weight_masks,
         }
 
+        # only weight_masks is required in a custom aggregation dictionary
+        aggregation_method_name = aggregation_dict.get("method", "Custom")
+
         # set plotting colors for eventstudy
-        if aggregation_dict["method"] == "Event Study":
+        if aggregation_method_name == "Event Study":
             additional_params["aggregation_color_idx"] = [0 if "-" in name else 1 for name in aggregation_dict["agg_names"]]
         else:
             additional_params["aggregation_color_idx"] = [1] * n_aggregations
@@ -1014,7 +1017,7 @@ class DoubleMLDIDMulti:
             "aggregation_weights": all_agg_weights,
             "overall_aggregation_weights": aggregation_dict.get("agg_weights", None),
             "aggregation_names": aggregation_dict.get("agg_names", None),
-            "aggregation_method_name": aggregation_dict["method"],
+            "aggregation_method_name": aggregation_method_name,
             "additional_information": additional_info,
             "additional_parameters": additional_params,
         }
