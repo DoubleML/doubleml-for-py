@@ -6,6 +6,7 @@ from sklearn.base import clone
 from sklearn.linear_model import Lasso
 
 import doubleml as dml
+from doubleml.plm.datasets import make_pliv_CHS2015
 
 from ...tests._utils import draw_smpls
 from ._utils_pliv_partial_x_manual import boot_pliv_partial_x, fit_pliv_partial_x
@@ -102,3 +103,26 @@ def test_dml_pliv_boot(dml_pliv_partial_x_fixture):
             rtol=1e-9,
             atol=1e-4,
         )
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize("score", ["partialling out", "IV-type"])
+def test_dml_pliv_partial_x_classmethod_vs_init(score):
+    # _partialX sets up the same model as the constructor, including ml_g for the IV-type score
+    np.random.seed(3141)
+    obj_dml_data = make_pliv_CHS2015(n_obs=200, dim_x=20, dim_z=1)
+    learners = [Lasso(alpha=0.1) for _ in range(3)]
+    ml_g = Lasso(alpha=0.1) if score == "IV-type" else None
+
+    np.random.seed(3141)
+    dml_pliv_init = dml.DoubleMLPLIV(obj_dml_data, *learners, ml_g, n_folds=2, score=score)
+    dml_pliv_init.fit()
+
+    np.random.seed(3141)
+    dml_pliv_partial_x = dml.DoubleMLPLIV._partialX(obj_dml_data, *learners, ml_g, n_folds=2, score=score)
+    dml_pliv_partial_x.fit()
+
+    assert dml_pliv_partial_x.learner_names == dml_pliv_init.learner_names
+    assert dml_pliv_partial_x.params_names == dml_pliv_init.params_names
+    assert math.isclose(dml_pliv_partial_x.coef[0], dml_pliv_init.coef[0], rel_tol=1e-9, abs_tol=1e-12)
+    assert math.isclose(dml_pliv_partial_x.se[0], dml_pliv_init.se[0], rel_tol=1e-9, abs_tol=1e-12)
