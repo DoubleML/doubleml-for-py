@@ -1,4 +1,3 @@
-import inspect
 import warnings
 
 import numpy as np
@@ -10,7 +9,7 @@ from sklearn.utils.multiclass import type_of_target
 
 from doubleml.double_ml import DoubleML
 from doubleml.double_ml_score_mixins import NonLinearScoreMixin
-from doubleml.utils._checks import _check_finite_predictions, _check_is_propensity, _check_score
+from doubleml.utils._checks import _check_finite_predictions, _check_is_propensity, _check_score, _sample_weight_issue
 from doubleml.utils._estimation import (
     _dml_cv_predict,
     _dml_tune,
@@ -44,6 +43,7 @@ class DoubleMLLPLR(NonLinearScoreMixin, DoubleML):
         (e.g. :py:class:`sklearn.ensemble.RandomForestClassifier`).
         For continuous treatments, a regressor implementing ``fit()`` and ``predict()`` is expected
         (e.g. :py:class:`sklearn.ensemble.RandomForestRegressor`).
+        For ``score='instrument'``, ``ml_m`` is fitted with sample weights, so it has to support ``sample_weight``.
 
     ml_a : estimator implementing ``fit()`` and ``predict()`` or ``predict_proba()``, optional
         Optional alternative learner for :math:`E[D | X]`. If not provided, a clone of ``ml_m`` is used.
@@ -177,11 +177,6 @@ class DoubleMLLPLR(NonLinearScoreMixin, DoubleML):
                 )
             self._predict_method["ml_a"] = "predict"
 
-        if score == "instrument":
-            sig = inspect.signature(self.learner["ml_a"].fit)
-            if "sample_weight" not in sig.parameters:
-                raise ValueError('Learner "ml_a" who supports sample_weight is required for score type "instrument"')
-
         self._initialize_ml_nuisance_params()
         self._external_predictions_implemented = True
         self._sensitivity_implemented = False
@@ -204,6 +199,12 @@ class DoubleMLLPLR(NonLinearScoreMixin, DoubleML):
         M_external = external_predictions["ml_M"] is not None
         t_external = external_predictions["ml_t"] is not None
         a_external = external_predictions["ml_a"] is not None
+
+        if self.score == "instrument" and not m_external:
+            # for the instrument score, ml_m is fitted with sample weights (ml_a is fitted without)
+            issue = _sample_weight_issue(self._learner["ml_m"])
+            if issue is not None:
+                raise ValueError(f'Learner "ml_m" who supports sample_weight is required for score type "instrument". {issue}')
 
         if M_external:
             # expect per-inner-fold keys ml_M_inner_i
