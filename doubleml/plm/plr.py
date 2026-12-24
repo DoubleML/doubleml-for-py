@@ -427,6 +427,11 @@ class DoubleMLPLR(LinearScoreMixin, DoubleML):
             # use cross-fitting for tuning ml_g
             l_hat = cross_val_predict(l_tune_res.best_estimator, x, y, cv=cv, method=self._predict_method["ml_l"])
             m_hat = cross_val_predict(m_tune_res.best_estimator, x, d, cv=cv, method=self._predict_method["ml_m"])
+            # for classifiers, use the predicted probability of class 1
+            if self._predict_method["ml_l"] == "predict_proba":
+                l_hat = l_hat[:, 1]
+            if self._predict_method["ml_m"] == "predict_proba":
+                m_hat = m_hat[:, 1]
             psi_a = -np.multiply(d - m_hat, d - m_hat)
             psi_b = np.multiply(d - m_hat, y - l_hat)
             theta_initial = -np.nanmean(psi_b) / np.nanmean(psi_a)
