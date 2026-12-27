@@ -210,6 +210,47 @@ def test_plpr_fd_exact_one_id_unbalanced(time_type):
 
 
 @pytest.mark.ci
+@pytest.mark.parametrize("x_cols", [["x1", "x2", "x3"], ["x3", "x2", "x1"]])
+@pytest.mark.parametrize("force_all_x_finite", ["allow-nan", False])
+def test_plpr_fd_exact_missing_covariates(time_type, x_cols, force_all_x_finite):
+    np.random.seed(3141)
+    data = make_plpr_CP2025(num_id=5, num_t=4, dim_x=3, time_type=time_type)
+    # id 2 is not observed in the second period, only the last period has an observed previous period
+    data = data.drop(data.index[[5]]).reset_index(drop=True)
+    data_nan = data.copy()
+    data_nan.loc[[1, 8, 12], "x1"] = np.nan
+
+    def _transform(df):
+        obj_dml_data = dml.DoubleMLPanelData(
+            df,
+            y_col="y",
+            d_cols="d",
+            t_col="time",
+            id_col="id",
+            x_cols=x_cols,
+            static_panel=True,
+            force_all_x_finite=force_all_x_finite,
+        )
+        with pytest.warns(UserWarning, match="The panel data contains 1 missing"):
+            return dml.DoubleMLPLPR(obj_dml_data, ml_l, ml_m, approach="fd_exact", n_folds=2).data_transform
+
+    transformed = _transform(data)
+    transformed_nan = _transform(data_nan)
+
+    # missing covariate values do not remove rows, only missing periods and first periods do
+    assert transformed_nan.n_obs == 4 * 3 + 1
+    np.testing.assert_array_equal(transformed_nan.data["id"], transformed.data["id"])
+    np.testing.assert_array_equal(transformed_nan.data["time"], transformed.data["time"])
+    np.testing.assert_array_equal(transformed_nan.y, transformed.y)
+    np.testing.assert_array_equal(transformed_nan.d, transformed.d)
+
+    # the missing values are kept and all other values are unchanged
+    is_nan = np.isnan(transformed_nan.x)
+    assert is_nan.any()
+    np.testing.assert_array_equal(transformed_nan.x[~is_nan], transformed.x[~is_nan])
+
+
+@pytest.mark.ci
 def test_plpr_time_cre_transformation(cre_approach, data_time_type):
     obj_dml_data = dml.DoubleMLPanelData(
         data_time_type,

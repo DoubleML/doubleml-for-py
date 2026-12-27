@@ -310,8 +310,9 @@ class DoubleMLPLPR(LinearScoreMixin, DoubleML):
             df_fd[[y_col] + d_cols] = first_diff
             cols_rename_dict = {y_col: f"{y_col}_diff"} | {col: f"{col}_diff" for col in d_cols}
             df_fd = df_fd.rename(columns=cols_rename_dict)
-            # drop missing-panel rows and first periods: if either x or x_lag is missing
-            data = df_fd.dropna(subset=[x_cols[0], x_cols[0] + "_lag"]).reset_index(drop=True)
+            # drop missing-panel rows and first periods. The outcome is always finite, so its first difference is missing
+            # if and only if the current or the previous period is not observed. The covariates can contain missing values.
+            data = df_fd.dropna(subset=[f"{y_col}_diff"]).reset_index(drop=True)
             cols = {
                 "y_col": f"{y_col}_diff",
                 "d_cols": [f"{d}_diff" for d in d_cols],
