@@ -208,7 +208,6 @@ def test_sensitivity_params(dml_did_binary_vs_did_multi_fixture):
 
 @pytest.mark.ci
 def test_did_multi_nu2_fallback_zero_outside_id_positions():
-    """DoubleMLDIDMulti keeps psi_nu2 and psi_max_bias zero outside each cell's active subset on nu2 fallback."""
     np.random.seed(3141)
     df = make_did_CS2021(n_obs=500, dgp_type=1, time_type="float")
     dml_panel_data = dml.data.DoubleMLPanelData(

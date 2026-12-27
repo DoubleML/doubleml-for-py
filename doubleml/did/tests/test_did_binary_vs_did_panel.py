@@ -220,7 +220,6 @@ def test_sensitivity_params(dml_did_binary_vs_did_fixture):
 @pytest.mark.ci
 @pytest.mark.parametrize("in_sample_normalization", [True, False])
 def test_did_binary_nu2_fallback_matches_did(in_sample_normalization):
-    """Non-positive nu2 fallback in DoubleMLDIDBinary matches DoubleMLDID and stays zero outside id_positions."""
     np.random.seed(3141)
     df = make_did_CS2021(n_obs=500, dgp_type=1, time_type="float")
     dml_panel_data = dml.data.DoubleMLPanelData(
