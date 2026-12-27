@@ -204,3 +204,54 @@ def test_sensitivity_params(dml_did_binary_vs_did_multi_fixture):
             rtol=1e-9,
             atol=1e-4,
         )
+
+
+@pytest.mark.ci
+def test_did_multi_nu2_fallback_zero_outside_id_positions():
+    """DoubleMLDIDMulti keeps psi_nu2 and psi_max_bias zero outside each cell's active subset on nu2 fallback."""
+    np.random.seed(3141)
+    df = make_did_CS2021(n_obs=500, dgp_type=1, time_type="float")
+    dml_panel_data = dml.data.DoubleMLPanelData(
+        df, y_col="y", d_cols="d", id_col="id", t_col="t", x_cols=["Z1", "Z2", "Z3", "Z4"]
+    )
+    gt_combinations = [
+        (dml_panel_data.g_values[0], dml_panel_data.t_values[0], dml_panel_data.t_values[1]),
+        (dml_panel_data.g_values[1], dml_panel_data.t_values[0], dml_panel_data.t_values[1]),
+    ]
+    dml_did_multi_obj = dml.did.DoubleMLDIDMulti(
+        dml_panel_data,
+        ml_g=LinearRegression(),
+        ml_m=LogisticRegression(solver="lbfgs", max_iter=250),
+        gt_combinations=gt_combinations,
+        n_folds=2,
+        n_rep=2,
+        score="observational",
+        panel=True,
+    )
+
+    cell0 = dml_did_multi_obj.modellist[0]
+    control_pos0 = cell0.id_positions[cell0._g_data_subset == 0]
+    m_ext0 = np.full((dml_panel_data.n_ids, 2), 0.5)
+    m_ext0[control_pos0[:10], 0] = 0.97
+    m_ext0[control_pos0[:2], 1] = 0.7
+    m_ext1 = np.full((dml_panel_data.n_ids, 2), 0.5)
+
+    ext_preds = {
+        dml_did_multi_obj.gt_labels[0]: {"ml_m": m_ext0},
+        dml_did_multi_obj.gt_labels[1]: {"ml_m": m_ext1},
+    }
+    warn_msg = r"The estimated nu2 for d is not positive\. Re-estimation based on riesz representer \(non-orthogonal\)\."
+    with pytest.warns(UserWarning, match=warn_msg):
+        dml_did_multi_obj.fit(external_predictions=ext_preds)
+
+    dml_did_multi_obj.sensitivity_analysis()
+
+    for i_cell, cell_model in enumerate(dml_did_multi_obj.modellist):
+        outside_mask = np.ones(dml_panel_data.n_ids, dtype=bool)
+        outside_mask[cell_model.id_positions] = False
+        assert np.any(outside_mask)
+        np.testing.assert_array_equal(cell_model.sensitivity_elements["psi_nu2"][outside_mask], 0.0)
+        np.testing.assert_array_equal(
+            dml_did_multi_obj.sensitivity_elements["psi_max_bias"][outside_mask, i_cell, :],
+            0.0,
+        )
