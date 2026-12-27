@@ -245,3 +245,25 @@ def _get_id_positions(a, id_positions):
         new_a = None
 
     return new_a
+
+
+def _validate_subset_sensitivity_elements(sensitivity_elements, d_cols, n_obs, n_obs_subset, id_positions):
+    scaling = n_obs / n_obs_subset
+    for i_treat, treatment_name in enumerate(d_cols):
+        nu2 = sensitivity_elements["nu2"][:, :, i_treat]
+        riesz_rep = sensitivity_elements["riesz_rep"][:, :, i_treat]
+
+        if np.any(nu2 <= 0):
+            msg = (
+                f"The estimated nu2 for {treatment_name} is not positive. "
+                "Re-estimation based on riesz representer (non-orthogonal)."
+            )
+            warnings.warn(msg, UserWarning)
+            rr_subset = _get_id_positions(riesz_rep, id_positions) / scaling
+            nu2_score_element = np.power(rr_subset, 2)
+            nu2_reest = np.mean(nu2_score_element, axis=0, keepdims=True)
+            psi_nu2_subset = nu2_score_element - nu2_reest
+            psi_nu2 = scaling * _set_id_positions(psi_nu2_subset, n_obs=n_obs, id_positions=id_positions, fill_value=0.0)
+
+            sensitivity_elements["nu2"][:, :, i_treat] = nu2_reest
+            sensitivity_elements["psi_nu2"][:, :, i_treat] = psi_nu2
