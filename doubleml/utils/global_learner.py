@@ -1,3 +1,5 @@
+"""Wrap scikit-learn estimators for a global fit that ignores sample weights."""
+
 from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin, clone, is_classifier, is_regressor
 from sklearn.utils.multiclass import unique_labels
 from sklearn.utils.validation import _check_sample_weight, check_is_fitted, validate_data
@@ -52,6 +54,7 @@ class GlobalRegressor(RegressorMixin, BaseEstimator):
         """
 
         check_is_fitted(self)
+        X = validate_data(self, X, reset=False, accept_sparse=True, ensure_all_finite=False)
         return self._fitted_learner.predict(X)
 
 
@@ -104,6 +107,7 @@ class GlobalClassifier(ClassifierMixin, BaseEstimator):
         Samples.
         """
         check_is_fitted(self)
+        X = validate_data(self, X, reset=False, accept_sparse=True, ensure_all_finite=False)
         return self._fitted_learner.predict(X)
 
     def predict_proba(self, X):
@@ -117,4 +121,5 @@ class GlobalClassifier(ClassifierMixin, BaseEstimator):
         Samples to be scored.
         """
         check_is_fitted(self)
+        X = validate_data(self, X, reset=False, accept_sparse=True, ensure_all_finite=False)
         return self._fitted_learner.predict_proba(X)

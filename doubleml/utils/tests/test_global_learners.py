@@ -1,4 +1,7 @@
+"""Test global learners and their scikit-learn compatibility."""
+
 import numpy as np
+import pandas as pd
 import pytest
 from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, StackingClassifier, StackingRegressor
@@ -44,6 +47,31 @@ def test_global_classifier(classifier):
             "check_estimators_nan_inf": "allowed for some estimators",
         },
     )
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize(
+    "learner, method",
+    [
+        (GlobalRegressor(LinearRegression()), "predict"),
+        (GlobalClassifier(LogisticRegression()), "predict"),
+        (GlobalClassifier(LogisticRegression()), "predict_proba"),
+    ],
+)
+def test_global_learner_feature_names(learner: GlobalRegressor | GlobalClassifier, method: str) -> None:
+    X = pd.DataFrame({"a": [1, 2, 3, 4, 5, 6], "b": [1, 0, 0, 1, 2, 2]})
+    y = [0, 0, 0, 1, 1, 1]
+    learner.fit(X, y)
+    reference = clone(learner.base_estimator).fit(X.to_numpy(), y)
+    predict = getattr(learner, method)
+
+    with pytest.raises(ValueError, match="Feature names must be in the same order"):
+        predict(X[["b", "a"]])
+
+    with pytest.raises(ValueError, match="Feature names unseen at fit time"):
+        predict(X.rename(columns={"a": "c"}))
+
+    np.testing.assert_allclose(predict(X), getattr(reference, method)(X.to_numpy()), rtol=1e-9)
 
 
 @pytest.fixture(scope="module")
