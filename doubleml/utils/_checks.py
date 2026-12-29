@@ -98,6 +98,11 @@ def _check_smpl_split_tpl(tpl, n_obs, check_intersect=False):
     train_index = np.sort(np.array(tpl[0]))
     test_index = np.sort(np.array(tpl[1]))
 
+    if len(train_index) == 0:
+        raise ValueError("Invalid sample split. Train indices must not be empty.")
+    if len(test_index) == 0:
+        raise ValueError("Invalid sample split. Test indices must not be empty.")
+
     if not issubclass(train_index.dtype.type, np.integer):
         raise TypeError("Invalid sample split. Train indices must be of type integer.")
     if not issubclass(test_index.dtype.type, np.integer):
