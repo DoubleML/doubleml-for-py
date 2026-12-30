@@ -337,9 +337,10 @@ class DoubleMLBLP:
                 normal_samples = np.random.normal(size=[basis.shape[1], n_rep_boot])
                 omega_sqrt = np.real(sqrtm(self._blp_omega[:, :, i_rep]))
                 # shape (n_rep_boot, n_obs_basis); max over the basis points, quantile over the bootstrap draws
-                bootstrap_samples = np.multiply(
-                    np.dot(np_basis, np.dot(omega_sqrt, normal_samples)).T, (1.0 / all_blp_se[:, i_rep])
-                )
+                draws = np.dot(np_basis, np.dot(omega_sqrt, normal_samples)).T
+                se = all_blp_se[:, i_rep]
+                # Deterministic predictions do not contribute to the bootstrap maximum.
+                bootstrap_samples = np.divide(draws, se, out=np.zeros_like(draws), where=se != 0)
                 critical_values[i_rep] = np.quantile(np.max(np.abs(bootstrap_samples), axis=1), q=level)
         else:
             critical_values = np.repeat(norm.ppf(q=1 - alpha / 2), self.n_rep)

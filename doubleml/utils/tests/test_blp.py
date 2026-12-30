@@ -203,6 +203,22 @@ def test_doubleml_exception_blp():
 
 
 @pytest.mark.ci
+def test_blp_joint_confint_zero_basis_row() -> None:
+    """A deterministic zero prediction must not affect the other joint intervals."""
+    basis = pd.DataFrame({"x": [1.0, 2.0, 3.0, 4.0]})
+    blp = dml.DoubleMLBLP(orth_signal=np.array([1.0, 4.0, 3.0, 5.0]), basis=basis).fit()
+    points = pd.DataFrame({"x": [0.0, 1.0, 2.0]})
+
+    np.random.seed(42)
+    expected = blp.confint(points.iloc[1:], joint=True)
+    np.random.seed(42)
+    actual = blp.confint(points, joint=True)
+
+    np.testing.assert_array_equal(actual.iloc[0], 0.0)
+    pd.testing.assert_frame_equal(actual.iloc[1:], expected)
+
+
+@pytest.mark.ci
 def test_blp_confint_rejects_nan_level() -> None:
     """Reject a NaN confidence level for a fitted best linear predictor."""
     basis = pd.DataFrame({"intercept": [1.0, 1.0, 1.0], "x": [0.0, 1.0, 2.0]})
