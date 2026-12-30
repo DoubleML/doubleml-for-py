@@ -59,9 +59,9 @@ class DoubleMLLPQ(NonLinearScoreMixin, DoubleML):
         Default is ``1``.
 
     score : str
-        A str (``'PQ'`` is the only choice) specifying the score function
-        for potential quantiles.
-        Default is ``'PQ'``.
+        A str (``'LPQ'`` is the only choice) specifying the score function
+        for local potential quantiles.
+        Default is ``'LPQ'``.
 
     normalize_ipw : bool
         Indicates whether the inverse probability weights are normalized.
