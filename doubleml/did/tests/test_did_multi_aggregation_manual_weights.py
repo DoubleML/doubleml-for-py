@@ -165,6 +165,37 @@ def test_string_vs_manual_weights_aggregation(dml_fitted_obj, aggregation_method
 
 
 @pytest.mark.ci
+def test_manual_weights_only_weight_masks(dml_fitted_obj, aggregation_method):
+    """Test that a dictionary with only the required key ``weight_masks`` can be aggregated."""
+
+    agg_string = dml_fitted_obj.aggregate(aggregation=aggregation_method)
+
+    manual_weights_dict = _extract_manual_weights(dml_fitted_obj, aggregation_method)
+    agg_manual = dml_fitted_obj.aggregate(aggregation={"weight_masks": manual_weights_dict["weight_masks"]})
+
+    # the weight masks determine the aggregated effects
+    np.testing.assert_allclose(
+        agg_string.aggregated_frameworks.thetas,
+        agg_manual.aggregated_frameworks.thetas,
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    np.testing.assert_allclose(
+        agg_string.aggregated_frameworks.ses,
+        agg_manual.aggregated_frameworks.ses,
+        rtol=1e-9,
+        atol=1e-12,
+    )
+
+    # the optional entries fall back to the defaults of DoubleMLDIDAggregation
+    n_aggregations = agg_string.n_aggregations
+    assert agg_manual.aggregation_method_name == "Custom"
+    assert agg_manual.aggregation_names == [f"Aggregation_{i}" for i in range(n_aggregations)]
+    np.testing.assert_allclose(agg_manual.overall_aggregation_weights, np.ones(n_aggregations) / n_aggregations)
+    assert agg_manual.additional_parameters["aggregation_color_idx"] == [1] * n_aggregations
+
+
+@pytest.mark.ci
 def test_manual_weights_properties(dml_fitted_obj, aggregation_method):
     """Test that manual weights have the expected properties."""
 
