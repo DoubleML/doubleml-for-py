@@ -14,6 +14,7 @@ from doubleml.did.utils._did_utils import (
     _get_never_treated_value,
     _is_never_treated,
     _set_id_positions,
+    _validate_subset_sensitivity_elements,
 )
 from doubleml.double_ml import DoubleML
 from doubleml.double_ml_score_mixins import LinearScoreMixin
@@ -958,6 +959,17 @@ class DoubleMLDIDCSBinary(LinearScoreMixin, DoubleML):
             "riesz_rep": scaling * _set_id_positions(rr, **extend_kwargs),
         }
         return element_dict
+
+    def _validate_sensitivity_elements(self):
+        if self._sensitivity_implemented:
+            _validate_subset_sensitivity_elements(
+                self.sensitivity_elements,
+                self._dml_data.d_cols,
+                self._dml_data.n_obs,
+                self._n_obs_subset,
+                self.id_positions,
+            )
+        return
 
     def sensitivity_benchmark(self, benchmarking_set, fit_args=None):
         """
