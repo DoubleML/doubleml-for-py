@@ -141,18 +141,8 @@ class DoubleMLPLIV(LinearScoreMixin, DoubleML):
     def _partialX(
         cls, obj_dml_data, ml_l, ml_m, ml_r, ml_g=None, n_folds=5, n_rep=1, score="partialling out", draw_sample_splitting=True
     ):
-        obj = cls(obj_dml_data, ml_l, ml_m, ml_r, ml_g, n_folds, n_rep, score, draw_sample_splitting)
-        obj._check_data(obj._dml_data)
-        obj.partialX = True
-        obj.partialZ = False
-        obj._check_score(obj.score)
-        _ = obj._check_learner(ml_l, "ml_l", regressor=True, classifier=False)
-        _ = obj._check_learner(ml_m, "ml_m", regressor=True, classifier=False)
-        _ = obj._check_learner(ml_r, "ml_r", regressor=True, classifier=False)
-        obj._learner = {"ml_l": ml_l, "ml_m": ml_m, "ml_r": ml_r}
-        obj._predict_method = {"ml_l": "predict", "ml_m": "predict", "ml_r": "predict"}
-        obj._initialize_ml_nuisance_params()
-        return obj
+        # the constructor sets up the partialX model, including ml_g for the IV-type score
+        return cls(obj_dml_data, ml_l, ml_m, ml_r, ml_g, n_folds, n_rep, score, draw_sample_splitting)
 
     @classmethod
     def _partialZ(cls, obj_dml_data, ml_r, n_folds=5, n_rep=1, score="partialling out", draw_sample_splitting=True):
