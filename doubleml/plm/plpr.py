@@ -11,6 +11,7 @@ from doubleml.double_ml import DoubleML
 from doubleml.double_ml_score_mixins import LinearScoreMixin
 from doubleml.utils._checks import _check_binary_predictions, _check_finite_predictions, _check_is_propensity, _check_score
 from doubleml.utils._estimation import _dml_cv_predict, _dml_tune
+from doubleml.utils._learner import predict_nuisance
 from doubleml.utils._tune_optuna import _dml_tune_optuna
 
 
@@ -515,9 +516,11 @@ class DoubleMLPLPR(LinearScoreMixin, DoubleML):
             # construct an initial theta estimate from the tuned models using the partialling out score
             l_hat = np.full_like(y, np.nan)
             m_hat = np.full_like(d, np.nan)
+            # for a classifier, use the predicted probability of class 1 (not the class label)
+            m_is_classifier = self._predict_method["ml_m"] == "predict_proba"
             for idx, (train_index, _) in enumerate(smpls):
                 l_hat[train_index] = l_tune_res[idx].predict(x[train_index, :])
-                m_hat[train_index] = m_tune_res[idx].predict(x_m[train_index, :])
+                m_hat[train_index] = predict_nuisance(m_tune_res[idx], x_m[train_index, :], m_is_classifier)
             psi_a = -np.multiply(d - m_hat, d - m_hat)
             psi_b = np.multiply(d - m_hat, y - l_hat)
             theta_initial = -np.nanmean(psi_b) / np.nanmean(psi_a)
@@ -601,6 +604,9 @@ class DoubleMLPLPR(LinearScoreMixin, DoubleML):
             # use cross-fitting for tuning ml_g
             l_hat = cross_val_predict(l_tune_res.best_estimator, x, y, cv=cv, method=self._predict_method["ml_l"])
             m_hat = cross_val_predict(m_tune_res.best_estimator, x_m, d, cv=cv, method=self._predict_method["ml_m"])
+            # for a classifier, use the predicted probability of class 1
+            if self._predict_method["ml_m"] == "predict_proba":
+                m_hat = m_hat[:, 1]
             psi_a = -np.multiply(d - m_hat, d - m_hat)
             psi_b = np.multiply(d - m_hat, y - l_hat)
             theta_initial = -np.nanmean(psi_b) / np.nanmean(psi_a)

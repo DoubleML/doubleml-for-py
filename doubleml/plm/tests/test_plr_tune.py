@@ -2,9 +2,12 @@ import math
 
 import numpy as np
 import pytest
-from sklearn.linear_model import ElasticNet, Lasso
+from sklearn.linear_model import ElasticNet, Lasso, LogisticRegression
 
 import doubleml as dml
+import doubleml.plm.plr as plr_module
+from doubleml.irm.datasets import make_irm_data
+from doubleml.plm.datasets import make_lplr_LZZ2020
 
 from ...tests._utils import _clone, draw_smpls
 from ._utils_plr_manual import boot_plr, fit_plr, tune_nuisance_plr
@@ -183,3 +186,50 @@ def test_dml_plr_boot(dml_plr_fixture):
             rtol=1e-9,
             atol=1e-4,
         )
+
+
+def _plr_partialling_out_score(y, d, l_hat, m_hat, g_hat, smpls):
+    u_hat = y - l_hat
+    v_hat = d - m_hat
+    return -v_hat * v_hat, v_hat * u_hat
+
+
+@pytest.mark.ci
+@pytest.mark.parametrize("score", ["IV-type", "callable"])
+def test_dml_plr_tune_classifier_ml_g_target(monkeypatch, score):
+    # the initial theta for the ml_g target uses the predicted probabilities of class 1 of classifiers, not class labels
+    np.random.seed(3141)
+    if score == "IV-type":
+        # binary treatment
+        dml_data = make_irm_data(n_obs=500, dim_x=5)
+        ml_l, par_grid_l = Lasso(), {"alpha": [0.05, 0.1]}
+    else:
+        # binary outcome and treatment; a classifier ml_l is only possible with a callable score
+        dml_data = make_lplr_LZZ2020(n_obs=500, dim_x=20, treatment="binary")
+        ml_l, par_grid_l = LogisticRegression(), {"C": [0.5, 1.0]}
+        score = _plr_partialling_out_score
+    ml_m = LogisticRegression()
+    ml_g = Lasso()
+    dml_plr = dml.DoubleMLPLR(dml_data, ml_l, ml_m, ml_g, n_folds=2, score=score)
+
+    targets = []
+    tune = plr_module._dml_tune
+
+    def tune_spy(y, x, train_inds, learner, *args, **kwargs):
+        if learner is ml_g:
+            targets.append(np.copy(y))
+        return tune(y, x, train_inds, learner, *args, **kwargs)
+
+    monkeypatch.setattr(plr_module, "_dml_tune", tune_spy)
+
+    param_grids = {"ml_l": par_grid_l, "ml_m": {"C": [0.5, 1.0]}, "ml_g": {"alpha": [0.05, 0.1]}}
+    tune_res = dml_plr.tune(param_grids, return_tune_res=True)
+
+    # without tune_on_folds, the learners are tuned on all observations
+    x, y, d = dml_data.x, dml_data.y, dml_data.d
+    l_tune, m_tune = tune_res[0]["tune_res"]["l_tune"][0], tune_res[0]["tune_res"]["m_tune"][0]
+    l_hat = l_tune.predict_proba(x)[:, 1] if isinstance(ml_l, LogisticRegression) else l_tune.predict(x)
+    m_hat = m_tune.predict_proba(x)[:, 1]
+    theta_initial = np.mean((d - m_hat) * (y - l_hat)) / np.mean((d - m_hat) ** 2)
+    assert len(targets) == 1
+    np.testing.assert_allclose(targets[0], y - theta_initial * d)
