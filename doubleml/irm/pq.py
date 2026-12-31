@@ -403,9 +403,12 @@ class DoubleMLPQ(NonLinearScoreMixin, DoubleML):
         # set the target for g to be a float and only relevant values
         g_hat["targets"] = _cond_targets(g_hat["targets"], cond_sample=(d == self.treatment))
 
+        # models are only fitted for learners without external predictions
         if return_models:
-            g_hat["models"] = fitted_models["ml_g"]
-            m_hat["models"] = fitted_models["ml_m"]
+            if not g_external:
+                g_hat["models"] = fitted_models["ml_g"]
+            if not m_external:
+                m_hat["models"] = fitted_models["ml_m"]
 
         m_hat["preds"] = self._ps_processor.adjust_ps(m_hat["preds"], d, cv=smpls)
         # this is not done in the score to save computation due to multiple score evaluations
