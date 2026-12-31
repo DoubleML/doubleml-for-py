@@ -324,6 +324,13 @@ class DoubleMLLPQ(NonLinearScoreMixin, DoubleML):
         g_du_z0 = external_predictions["ml_g_du_z0"] is not None
         g_du_z1 = external_predictions["ml_g_du_z1"] is not None
         ext_preds = [m_z, m_d_d0, m_d_d1, g_du_z0, g_du_z1]
+        if any(ext_preds) and not all(ext_preds):
+            provided = [learner for learner in self.params_names if external_predictions[learner] is not None]
+            missing = [learner for learner in self.params_names if external_predictions[learner] is None]
+            raise ValueError(
+                "External predictions for all estimations or for none are required. "
+                f"Got external predictions for {provided}, but not for {missing}."
+            )
 
         # create strata for splitting
         strata = self._dml_data.d.reshape(-1, 1) + 2 * self._dml_data.z.reshape(-1, 1)
@@ -368,8 +375,6 @@ class DoubleMLLPQ(NonLinearScoreMixin, DoubleML):
                 else:
                     fitted_models[learner] = [clone(self._learner[learner]) for i_fold in range(self.n_folds)]
             ipw_vec = np.full(shape=self.n_folds, fill_value=np.nan)
-        elif any(ext_preds) and not any(ext_preds):
-            raise ValueError("External predictions for all estimations or for none are required.")
         else:
             m_z_hat = {
                 "models": None,
