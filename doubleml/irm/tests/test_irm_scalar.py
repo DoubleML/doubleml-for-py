@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 
+from doubleml import DoubleMLData, DoubleMLIRM
 from doubleml.irm.datasets import make_irm_data
 from doubleml.irm.irm_scalar import IRM
 
@@ -64,3 +65,28 @@ def test_dml_irm_scalar_coef(dml_irm_scalar_fixture):
 def test_dml_irm_scalar_se(dml_irm_scalar_fixture):
     se = dml_irm_scalar_fixture["se"]
     assert se > 0
+
+
+@pytest.mark.ci
+def test_dml_irm_scalar_rare_outcome(recwarn):
+    rng = np.random.default_rng(1)
+    n_obs = 500
+    x = rng.normal(size=(n_obs, 3))
+    d = np.tile([0, 1], n_obs // 2)
+    y = np.where(d == 1, rng.binomial(1, 0.3, n_obs), 0)
+    y[10] = 1
+    data = DoubleMLData.from_arrays(x, y, d)
+
+    indices = np.arange(n_obs)
+    test_folds = np.split(indices, 5)
+    splits = [(np.setdiff1d(indices, test), test) for test in test_folds]
+    learner = RandomForestClassifier(n_estimators=30, min_samples_leaf=5, random_state=1)
+    legacy = DoubleMLIRM(data, learner, learner, draw_sample_splitting=False).set_sample_splitting([splits])
+    scalar = IRM(data, ml_g=learner, ml_m=learner).set_sample_splitting([splits])
+
+    legacy.fit()
+    scalar.fit()
+
+    assert "fitted on a single class" in str(recwarn.pop(UserWarning).message)
+    np.testing.assert_allclose(scalar.coef, legacy.coef, rtol=1e-9)
+    np.testing.assert_allclose(scalar.se, legacy.se, rtol=1e-9)
