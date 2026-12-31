@@ -199,8 +199,18 @@ def predict_nuisance(learner: Any, X: np.ndarray, is_classifier: bool) -> np.nda
     -------
     np.ndarray
         Predictions. For classifiers, returns probability of class 1.
+        If the classifier was fitted on a single class, returns that class
+        as a float probability (0.0 or 1.0) and emits a UserWarning.
 
     """
     if is_classifier:
-        return learner.predict_proba(X)[:, 1]
+        pred_proba = learner.predict_proba(X)
+        if pred_proba.shape[1] == 1:
+            warnings.warn(
+                "The classifier was fitted on a single class. Using that class as the probability of class 1.",
+                UserWarning,
+                stacklevel=2,
+            )
+            return learner.predict(X).astype(float)
+        return pred_proba[:, 1]
     return learner.predict(X)
