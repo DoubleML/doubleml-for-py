@@ -217,12 +217,6 @@ def test_lplr_exception_learner():
     with pytest.raises(ValueError, match=msg):
         _ = DoubleMLLPLR(dml_data, ml_M, ml_t, ml_m, ml_a=LogisticRegression())
 
-    # ml_m may not be a classifier when treatment is not binary
-    dml_data_binary = make_lplr_LZZ2020(treatment="binary")
-    msg = 'Learner "ml_a" who supports sample_weight is required for score type "instrument"'
-    with pytest.raises(ValueError, match=msg):
-        _ = DoubleMLLPLR(dml_data_binary, ml_M, ml_t, ml_m, ml_a=LabelSpreading(), score="instrument")
-
     # construct a classifier which is not identifiable as classifier via is_classifier by sklearn
     log_reg = LogisticRegressionManipulatedType()
     msg = (
@@ -257,6 +251,26 @@ def test_lplr_exception_and_warning_learner():
     )
     with pytest.warns(match=msg):
         _ = DoubleMLLPLR(dml_data_binary, ml_M, ml_t, ml_M, ml_a=ml_m)
+
+
+@pytest.mark.ci
+def test_lplr_exception_instrument_sample_weights():
+    # for score = "instrument", ml_m is fitted with sample weights
+    msg = (
+        r'Learner "ml_m" who supports sample_weight is required for score type "instrument"\. '
+        r"LabelSpreading\.fit\(\) has no sample_weight argument\."
+    )
+    dml_lplr_obj = DoubleMLLPLR(dml_data_binary, ml_M, ml_t, LabelSpreading(), score="instrument")
+    with pytest.raises(ValueError, match=msg):
+        dml_lplr_obj.fit()
+    dml_lplr_obj = DoubleMLLPLR(dml_data_binary, ml_M, ml_t, LabelSpreading(), ml_a=LogisticRegression(), score="instrument")
+    with pytest.raises(ValueError, match=msg):
+        dml_lplr_obj.fit()
+
+    # ml_a is fitted without sample weights
+    dml_lplr_obj = DoubleMLLPLR(dml_data_binary, ml_M, ml_t, LogisticRegression(), ml_a=LabelSpreading(), score="instrument")
+    dml_lplr_obj.fit()
+    assert np.isfinite(dml_lplr_obj.coef[0])
 
 
 class LassoWithNanPred(Lasso):

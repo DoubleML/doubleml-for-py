@@ -45,9 +45,6 @@ def doubleml_lplr_fixture(lplr_score, n_rep, set_ml_m_ext, set_ml_t_ext, set_ml_
     dml_data = DoubleMLData.from_arrays(x=x, y=y, d=d)
 
     kwargs = {"obj_dml_data": dml_data, "score": lplr_score, "n_rep": n_rep}
-    if lplr_score == "instrument":
-        # ensure ml_a supports sample_weight
-        kwargs["ml_a"] = LinearRegression()
 
     dml_lplr = DoubleMLLPLR(ml_M=LogisticRegression(max_iter=1000), ml_t=LinearRegression(), ml_m=LinearRegression(), **kwargs)
     np.random.seed(3141)
