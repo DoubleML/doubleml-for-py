@@ -206,18 +206,18 @@ class DoubleMLLPLR(NonLinearScoreMixin, DoubleML):
         a_external = external_predictions["ml_a"] is not None
 
         if M_external:
-            # expect per-inner-fold keys ml_M_inner_i
+            # expect per-outer-fold keys ml_M_inner_i
             missing = [
                 i
-                for i in range(self.n_folds_inner)
+                for i in range(self.n_folds)
                 if f"ml_M_inner_{i}" not in external_predictions.keys() or external_predictions[f"ml_M_inner_{i}"] is None
             ]
             if len(missing) > 0:
                 raise ValueError(
-                    "When providing external predictions for ml_M, also inner predictions for all inner folds "
+                    "When providing external predictions for ml_M, also inner predictions for all outer folds "
                     f"have to be provided (missing: {', '.join([str(i) for i in missing])})."
                 )
-            M_hat_inner = [external_predictions[f"ml_M_inner_{i}"] for i in range(self.n_folds_inner)]
+            M_hat_inner = [external_predictions[f"ml_M_inner_{i}"] for i in range(self.n_folds)]
             M_hat = {
                 "preds": external_predictions["ml_M"],
                 "preds_inner": M_hat_inner,
@@ -280,18 +280,18 @@ class DoubleMLLPLR(NonLinearScoreMixin, DoubleML):
                 )
 
         if a_external:
-            # expect per-inner-fold keys ml_a_inner_i
+            # expect per-outer-fold keys ml_a_inner_i
             missing = [
                 i
-                for i in range(self.n_folds_inner)
+                for i in range(self.n_folds)
                 if f"ml_a_inner_{i}" not in external_predictions.keys() or external_predictions[f"ml_a_inner_{i}"] is None
             ]
             if len(missing) > 0:
                 raise ValueError(
-                    "When providing external predictions for ml_a, also inner predictions for all inner folds "
+                    "When providing external predictions for ml_a, also inner predictions for all outer folds "
                     f"have to be provided (missing: {', '.join([str(i) for i in missing])})."
                 )
-            a_hat_inner = [external_predictions[f"ml_a_inner_{i}"] for i in range(self.n_folds_inner)]
+            a_hat_inner = [external_predictions[f"ml_a_inner_{i}"] for i in range(self.n_folds)]
             a_hat = {
                 "preds": external_predictions["ml_a"],
                 "preds_inner": a_hat_inner,
@@ -353,7 +353,7 @@ class DoubleMLLPLR(NonLinearScoreMixin, DoubleML):
                 "ml_a": a_hat["preds"],
                 "ml_t": t_hat["preds"],
                 "ml_M": M_hat["preds"],
-                # store inner predictions as separate keys per inner fold
+                # store inner predictions as separate keys per outer fold
                 # ml_M inner
                 **{f"ml_M_inner_{i}": M_hat["preds_inner"][i] for i in range(len(M_hat["preds_inner"]))},
                 # ml_a inner
@@ -365,7 +365,7 @@ class DoubleMLLPLR(NonLinearScoreMixin, DoubleML):
                 "ml_a": a_hat["targets"],
                 "ml_t": t_hat["targets"],
                 "ml_M": M_hat["targets"],
-                # store inner targets as separate keys per inner fold (None if external)
+                # store inner targets as separate keys per outer fold (None if external)
                 **(
                     {
                         f"ml_M_inner_{i}": (
