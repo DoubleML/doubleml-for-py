@@ -159,6 +159,27 @@ def test_make_lplr_LZZ2020_variants():
     assert np.abs(y_unique[0] - y_unique[1]) > 10
 
 
+@pytest.mark.ci
+def test_make_lplr_LZZ2020_continuous_treatment_noise():
+    np.random.seed(3141)
+    n_obs = 1000
+    x, y, d, p = make_lplr_LZZ2020(n_obs=n_obs, return_type="array")
+    a_0 = (
+        2 / (1 + np.exp(x[:, 0]))
+        + -2 / (1 + np.exp(x[:, 1]))
+        + 1 * np.sin(x[:, 2])
+        + 1 * np.cos(x[:, 3])
+        + 0.5 * np.where(x[:, 4] > 0, 1, 0)
+        + -0.5 * np.where(x[:, 5] > 0, 1, 0)
+        + 0.2 * x[:, 6] * x[:, 7]
+        + -0.2 * x[:, 8] * x[:, 9]
+    )
+    residuals = d - a_0
+    assert np.all(residuals != 0)
+    assert np.all(np.abs(residuals) < 2)
+    assert np.abs(np.mean(residuals)) < 0.15
+
+
 @pytest.fixture(scope="module", params=["int", "float", "datetime"])
 def time_type(request):
     return request.param
