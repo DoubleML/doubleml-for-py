@@ -18,7 +18,8 @@ def make_lplr_LZZ2020(n_obs=500, dim_x=20, alpha=0.5, return_type="DoubleMLData"
     The data generating process is defined as follows:
 
     - Covariates :math:`x_i \sim \mathcal{N}(0, \Sigma)`, where :math:`\Sigma_{kj} = 0.2^{|j-k|}`.
-    - Treatment :math:`d_i = a_0(x_i)` (or a binary transformation thereof, depending on the `treatment` parameter).
+    - Treatment :math:`d_i = a_0(x_i) + e_i`, where :math:`e_i` is standard normal truncated to :math:`(-2, 2)`
+      (or a binary transformation of :math:`a_0(x_i)`, depending on the `treatment` parameter).
     - Propensity score :math:`p_i = \sigma(\alpha d_i + r_0(x_i))`, where :math:`\sigma(\cdot)` is the logistic function.
     - Outcome :math:`y_i \sim \text{Bernoulli}(p_i)`.
 
@@ -61,7 +62,7 @@ def make_lplr_LZZ2020(n_obs=500, dim_x=20, alpha=0.5, return_type="DoubleMLData"
         Type of treatment variable. One of "continuous", "binary", or "binary_unbalanced".
         Determines how the treatment d is generated from a_0(x):
 
-        - "continuous": d = a_0(x) (continuous treatment).
+        - "continuous": d = a_0(x) + e, where e ~ N(0, 1) truncated to (-2, 2) (continuous treatment).
         - "binary":    d ~ Bernoulli( sigmoid(a_0(x) - mean(a_0(x))) ) .
         - "binary_unbalanced": d ~ Bernoulli( sigmoid(a_0(x)) ).
 
@@ -128,7 +129,12 @@ def make_lplr_LZZ2020(n_obs=500, dim_x=20, alpha=0.5, return_type="DoubleMLData"
     np.clip(x, -2, 2, out=x)
 
     if treatment == "continuous":
-        d = a_0(x)
+        e = np.random.standard_normal(n_obs)
+        mask = np.abs(e) >= 2
+        while np.any(mask):
+            e[mask] = np.random.standard_normal(np.sum(mask))
+            mask = np.abs(e) >= 2
+        d = a_0(x) + e
     elif treatment == "binary":
         d_cont = a_0(x)
         d = np.random.binomial(1, expit(d_cont - d_cont.mean()))
