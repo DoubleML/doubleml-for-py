@@ -190,6 +190,20 @@ def test_dml_framework_sensitivity_plot_markers_match_contour(dml_framework_sens
 
 
 @pytest.mark.ci
+@pytest.mark.parametrize("value", ["theta", "ci"])
+def test_dml_framework_sensitivity_plot_unadjusted_matches_contour(dml_framework_sensitivity_fixture, value):
+    """The unadjusted marker shows the bound at cf_y = cf_d = 0, like the contours."""
+    framework = dml_framework_sensitivity_fixture["dml_framework_obj"]
+    fig = framework.sensitivity_plot(value=value, grid_size=10)
+
+    null_hypothesis = framework.sensitivity_params["input"]["null_hypothesis"][0]
+    bound = "upper" if null_hypothesis > framework.thetas[0] else "lower"
+    expected = framework._calc_sensitivity_analysis(cf_y=0.0, cf_d=0.0, rho=1.0, level=0.95)[value][bound][0]
+    unadjusted_trace = next(trace for trace in fig.data if trace.name == "Unadjusted")
+    assert f": {round(expected, 3)}</b>" in unadjusted_trace.hovertemplate
+
+
+@pytest.mark.ci
 def test_dml_framework_sensitivity_plot_null_hypothesis(dml_framework_sensitivity_fixture):
     """The null_hypothesis argument determines the bound and defaults to the value of sensitivity_analysis()."""
     framework = dml_framework_sensitivity_fixture["dml_framework_obj"]

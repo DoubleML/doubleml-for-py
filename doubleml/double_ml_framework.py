@@ -1058,16 +1058,8 @@ class DoubleMLFramework:
                 )
                 contour_values[i_cf_y_grid, i_cf_d_grid] = sens_dict[value][bound][idx_treatment]
 
-        # get the correct unadjusted value for confidence bands
-        if value == "theta":
-            unadjusted_value = unadjusted_theta
-        else:
-            assert value == "ci"
-            ci = self.confint(level=level)
-            if bound == "upper":
-                unadjusted_value = ci.iloc[idx_treatment, 1]
-            else:
-                unadjusted_value = ci.iloc[idx_treatment, 0]
+        # the unadjusted value is the contour value at cf_y = cf_d = 0 (one-sided bound for value="ci")
+        unadjusted_value = contour_values[0, 0]
 
         # compute the value for the scenario (with the same rho and level as the contours)
         if include_scenario:
